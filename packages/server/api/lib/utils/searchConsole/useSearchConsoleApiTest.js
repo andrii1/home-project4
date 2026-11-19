@@ -81,14 +81,14 @@ async function getSearchQueries(days = 28, pageType = 'codes') {
     `GSC: fetched ${result.length} ${pageType} query/page combinations (${startDate} - ${endDate})`,
   );
 
-  return result;
+  return result.slice(0, 5);
 }
 
 // Example:
 // getSearchQueries(7).then(console.log).catch(console.error);
 
 getSearchQueries(28, 'codes')
-  .then((rows) => console.log(rows.slice(0, 20)))
+  .then((rows) => console.log(rows.slice(0, 5)))
   .catch(console.error);
 
 module.exports = getSearchQueries;

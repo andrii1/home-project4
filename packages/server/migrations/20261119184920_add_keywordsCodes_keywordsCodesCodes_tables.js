@@ -17,14 +17,14 @@ exports.up = function (knex) {
         .references('id')
         .inTable('codes')
         .onDelete('CASCADE');
-      table.integer('keyword_code_id').unsigned();
+      table.integer('keyword_id').unsigned();
       table
-        .foreign('keyword_code_id')
+        .foreign('keyword_id')
         .references('id')
         .inTable('keywordsCodes')
         .onDelete('CASCADE');
 
-      table.unique(['code_id', 'keyword_code_id']);
+      table.unique(['code_id', 'keyword_id']);
     });
 };
 

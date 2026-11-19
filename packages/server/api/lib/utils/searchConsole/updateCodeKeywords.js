@@ -2,7 +2,7 @@
 /* eslint-disable no-restricted-syntax */
 /* eslint-disable no-console */
 
-const getSearchQueries = require('./getSearchQueries');
+const getSearchQueries = require('./useSearchConsoleApiTest.js');
 const knex = require('../../../../config/db');
 const generateSlug = require('../generateSlug');
 
@@ -33,7 +33,7 @@ async function updateCodeKeywords() {
 
       if (!keyword) continue;
 
-      await knex('keywordsCodes_codes')
+      await knex('keywordsCodesCodes')
         .insert({
           keyword_id: keyword.id,
           code_id: item.code_id,
