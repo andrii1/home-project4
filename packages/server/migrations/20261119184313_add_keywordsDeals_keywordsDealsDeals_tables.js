@@ -17,12 +17,15 @@ exports.up = function (knex) {
         .references('id')
         .inTable('deals')
         .onDelete('CASCADE');
+
       table.integer('keyword_deal_id').unsigned();
       table
         .foreign('keyword_deal_id')
         .references('id')
         .inTable('keywordsDeals')
         .onDelete('CASCADE');
+
+      table.unique(['deal_id', 'keyword_deal_id']);
     });
 };
 

@@ -23,6 +23,8 @@ exports.up = function (knex) {
         .references('id')
         .inTable('keywordsCodes')
         .onDelete('CASCADE');
+
+      table.unique(['code_id', 'keyword_code_id']);
     });
 };
 
