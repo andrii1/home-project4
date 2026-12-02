@@ -6,17 +6,17 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 
 // controllers
-const keywordsController = require('../controllers/keywords.controller');
+const keywordsDealsController = require('../controllers/keywordsDeals.controller');
 
 router.get('/', (req, res, next) => {
   if (req.query.deal) {
-    keywordsController
+    keywordsDealsController
       .getKeywordsByDeal(req.query.deal)
       .then((result) => res.json(result))
       .catch(next);
   } else {
     try {
-      keywordsController
+      keywordsDealsController
         .getKeywords()
         .then((result) => res.json(result))
         .catch(next);
