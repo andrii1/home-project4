@@ -9,9 +9,9 @@ const router = express.Router({ mergeParams: true });
 const keywordsCodesController = require('../controllers/keywordsCodes.controller');
 
 router.get('/', (req, res, next) => {
-  if (req.query.deal) {
+  if (req.query.code) {
     keywordsCodesController
-      .getKeywordsByDeal(req.query.deal)
+      .getKeywordsByCode(req.query.code)
       .then((result) => res.json(result))
       .catch(next);
   } else {

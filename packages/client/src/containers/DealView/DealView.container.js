@@ -112,7 +112,7 @@ export const DealView = () => {
     }
 
     async function fetchKeywordsForADeal(dealId) {
-      const response = await fetch(`${apiURL()}/keywords/?deal=${dealId}`);
+      const response = await fetch(`${apiURL()}/keywordsDeals/?deal=${dealId}`);
       const appResponse = await response.json();
       setKeywords(appResponse);
     }

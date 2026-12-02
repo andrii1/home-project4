@@ -6,27 +6,26 @@ const knex = require('../../config/db');
 /* Get all topics */
 const getKeywords = async () => {
   try {
-    const keywords = await knex('keywords');
-    // .select(
-    //   'topics.id as id',
-    //   'topics.title as title',
-    //   'topics.category_id as categoryId',
-    //   'categories.title as categoryTitle',
-    // )
-    // .join('searches', 'searches.search_term_id', '=', 'searchTerms.id');
+    const keywords = await knex('keywordsCodes');
+
     return keywords;
   } catch (error) {
     return error.message;
   }
 };
 
-// Get topics by Category
-const getKeywordsByDeal = async (deal) => {
+// Get keywords by code
+const getKeywordsByCode = async (code) => {
   try {
-    const topics = await knex('keywords')
-      .select('keywords.*')
-      .join('deals', 'keywords.deal_id', '=', 'deals.id')
-      .where({ deal_id: deal });
+    const topics = await knex('keywordsCodes')
+      .select('keywordsCodes.*')
+      .join(
+        'keywordsCodesCodes',
+        'keywordsCodesCodes.keyword_id',
+        '=',
+        'keywordsCodes.id',
+      )
+      .where({ code_id: code });
     return topics;
   } catch (error) {
     return error.message;
@@ -35,5 +34,5 @@ const getKeywordsByDeal = async (deal) => {
 
 module.exports = {
   getKeywords,
-  getKeywordsByDeal,
+  getKeywordsByCode,
 };
