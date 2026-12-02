@@ -2,7 +2,7 @@
 /* eslint-disable no-restricted-syntax */
 /* eslint-disable no-console */
 
-const getSearchQueries = require('./useSearchConsoleApiTest.js');
+const getSearchQueries = require('./useSearchConsoleApi.js');
 const knex = require('../../../../config/db.js');
 const generateSlug = require('../generateSlug.js');
 
