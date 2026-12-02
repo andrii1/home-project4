@@ -3,48 +3,48 @@
 /* eslint-disable no-console */
 
 const getSearchQueries = require('./useSearchConsoleApiTest.js');
-const knex = require('../../../../config/db');
-const generateSlug = require('../generateSlug');
+const knex = require('../../../../config/db.js');
+const generateSlug = require('../generateSlug.js');
 
-async function updateCodeKeywords() {
+async function updateDealsKeywords() {
   try {
-    const results = await getSearchQueries(28, 'codes');
+    const results = await getSearchQueries(28, 'deals');
 
-    console.log(`Fetched ${results.length} code keywords`);
+    console.log(`Fetched ${results.length} deals keywords`);
 
     let processed = 0;
 
     for (const item of results) {
       const title = item.query.trim();
 
-      if (!title || !item.code_id) continue;
+      if (!title || !item.deal_id) continue;
 
       const slug = generateSlug(title);
 
-      await knex('keywordsCodes')
+      await knex('keywordsDeals')
         .insert({ title, slug })
         .onConflict('slug')
         .ignore();
 
-      const keyword = await knex('keywordsCodes')
+      const keyword = await knex('keywordsDeals')
         .select('id')
         .where({ slug })
         .first();
 
       if (!keyword) continue;
 
-      await knex('keywordsCodesCodes')
+      await knex('keywordsDealsDeals')
         .insert({
           keyword_id: keyword.id,
-          code_id: item.code_id,
+          deal_id: item.deal_id,
         })
-        .onConflict(['keyword_id', 'code_id'])
+        .onConflict(['keyword_id', 'deal_id'])
         .ignore();
 
       processed++;
     }
 
-    console.log(`Processed ${processed} keyword/code relationships`);
+    console.log(`Processed ${processed} keyword/deal relationships`);
   } catch (error) {
     console.error('Code keywords update failed:', error);
   } finally {
@@ -52,4 +52,4 @@ async function updateCodeKeywords() {
   }
 }
 
-updateCodeKeywords();
+updateDealsKeywords();
