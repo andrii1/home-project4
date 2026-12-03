@@ -6,6 +6,7 @@ require('dotenv').config();
 const knex = require('../../config/db');
 const HttpError = require('../lib/utils/http-error');
 const { normalizeUrl } = require('../lib/utils/normalizeUrl');
+const generateSlug = require('../lib/utils/generateSlug');
 const OpenAI = require('openai');
 
 const { BetaAnalyticsDataClient } = require('@google-analytics/data').v1beta;
@@ -33,6 +34,28 @@ const dayFormat = `${year}-${month}-${day}`;
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY, // make sure this is set in your .env
 });
+
+// Helper: ensure the slug is unique by checking the DB
+async function ensureUniqueSlug(baseSlug) {
+  let slug = baseSlug;
+  let counter = 1;
+
+  // eslint-disable-next-line no-await-in-loop
+  while (await slugExists(slug)) {
+    const suffix = `-${counter}`;
+    const maxBaseLength = 200 - suffix.length;
+    slug = `${baseSlug.slice(0, maxBaseLength)}${suffix}`;
+    counter += 1;
+  }
+
+  return slug;
+}
+
+// Helper: check if a slug already exists in the database
+async function slugExists(slug) {
+  const existing = await knex('deals').where({ slug }).first();
+  return !!existing;
+}
 
 const getOppositeOrderDirection = (direction) => {
   let lastItemDirection;
@@ -761,8 +784,13 @@ const createApps = async (token, body) => {
     if (!user) {
       throw new HttpError('User not found', 401);
     }
+
+    const baseSlug = generateSlug(body.title);
+    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+
     await knex('deals').insert({
       title: body.title,
+      slug: uniqueSlug,
       description: body.description,
       topic_id: body.topic_id,
       user_id: user.id,
@@ -816,6 +844,9 @@ const createDealNode = async (token, body) => {
       appTitle = existingApp.title;
     }
 
+    const baseSlug = generateSlug(body.title);
+    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+
     // if (existingApp) {
     //   appId = existingApp.id;
     // } else {
@@ -859,6 +890,7 @@ Respond ONLY with valid JSON.
 
     const [dealId] = await knex('deals').insert({
       title: body.title,
+      slug: uniqueSlug,
       app_id: body.app_id,
       user_id: user.id,
       description: body.description,

@@ -280,7 +280,7 @@ export const DealView = () => {
     return (
       <Card
         id={item.id}
-        cardUrl={`/deals/${item.id}`}
+        cardUrl={`/deals/${item.slug}`}
         title={item.title}
         description={item.description}
         url={item.url}
@@ -296,7 +296,7 @@ export const DealView = () => {
     return (
       <Card
         id={item.id}
-        cardUrl={`/deals/${item.id}`}
+        cardUrl={`/deals/${item.slug}`}
         title={item.title}
         description={item.description}
         url={item.url}
