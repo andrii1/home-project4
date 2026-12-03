@@ -766,7 +766,7 @@ const getAppById = async (slug) => {
       .join('apps', 'deals.app_id', '=', 'apps.id')
       .join('topics', 'apps.topic_id', '=', 'topics.id')
       .join('categories', 'topics.category_id', '=', 'categories.id')
-      .where({ slug });
+      .where('deals.slug', slug);
     if (app.length === 0) {
       throw new HttpError(`Incorrect entry with the slug of ${slug}`, 404);
     }
