@@ -42,7 +42,7 @@ function App() {
             <Route path="/test" element={<Prompts />} />
             <Route path="/all-apps" element={<AllApps />} />
             <Route path="/categories" element={<Categories />} />
-            <Route exact path="/deals/:id" element={<DealView />} />
+            <Route exact path="/deals/:slugParam" element={<DealView />} />
             <Route exact path="/apps/:id" element={<AppView />} />
             <Route
               exact

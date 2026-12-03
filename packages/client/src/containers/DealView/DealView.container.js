@@ -50,7 +50,7 @@ import { FormNewCode } from '../../components/FormNewCode/FormNewCode.component'
 import { getMostUsedWords } from '../../utils/getMostUsedWords';
 
 export const DealView = () => {
-  const { id } = useParams();
+  const { slugParam } = useParams();
   const [openModal, setOpenModal] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [openToast, setOpenToast] = useState(false);
@@ -58,7 +58,7 @@ export const DealView = () => {
   const [favorites, setFavorites] = useState([]);
   const [topicsFromDeals, setTopicsFromDeals] = useState([]);
   const navigate = useNavigate();
-  const [app, setApp] = useState({});
+  const [deal, setDeal] = useState({});
   const [dealCodes, setDealCodes] = useState([]);
   const [appAppStore, setAppAppStore] = useState({});
   const [similarApps, setSimilarApps] = useState([]);
@@ -93,12 +93,6 @@ export const DealView = () => {
   const [hasPreviousPage, setHasPreviousPage] = useState(false);
 
   useEffect(() => {
-    async function fetchSingleApp(appId) {
-      const response = await fetch(`${apiURL()}/deals/${appId}`);
-      const appResponse = await response.json();
-      setApp(appResponse[0]);
-    }
-
     async function fetchCodesForADeal(dealId) {
       const response = await fetch(`${apiURL()}/codes/?deal=${dealId}`);
       const appResponse = await response.json();
@@ -117,19 +111,24 @@ export const DealView = () => {
       setKeywords(appResponse);
     }
 
-    // fetchSingleApp(id);
-    // fetchCodesForADeal(id);
-    // fetchSearchesForADeal(id);
-    // fetchKeywordsForADeal(id);
-
     const fetchData = async () => {
       setLoading(true);
-      setError(null); // Clear previous errors
+      setError(null);
+
       try {
-        await fetchSingleApp(id);
-        await fetchCodesForADeal(id);
-        await fetchSearchesForADeal(id);
-        await fetchKeywordsForADeal(id);
+        const response = await fetch(`${apiURL()}/deals/${slugParam}`);
+        const json = await response.json();
+        const dealData = json[0];
+
+        if (!dealData) throw new Error('Deal not found');
+
+        setDeal(dealData);
+
+        await Promise.all([
+          fetchCodesForADeal(dealData.id),
+          fetchSearchesForADeal(dealData.id),
+          fetchKeywordsForADeal(dealData.id),
+        ]);
       } catch (e) {
         setError({ message: e.message || 'Failed to fetch data' });
       } finally {
@@ -138,7 +137,7 @@ export const DealView = () => {
     };
 
     fetchData();
-  }, [id]);
+  }, [slugParam]);
 
   useEffect(() => {
     async function fetchAppAppStore(appleId) {
@@ -152,8 +151,8 @@ export const DealView = () => {
       }
       setLoading(false);
     }
-    app.appAppleId && fetchAppAppStore(app.appAppleId);
-  }, [app.appAppleId]);
+    deal.appAppleId && fetchAppAppStore(deal.appAppleId);
+  }, [deal.appAppleId]);
 
   useEffect(() => {
     async function fetchSimilarApps() {
@@ -162,14 +161,14 @@ export const DealView = () => {
         const response = await fetch(`${apiURL()}/deals`);
         const appsResponse = await response.json();
         const similarAppsArray = appsResponse
-          .filter((item) => item.topic_id === app.topic_id)
-          .filter((item) => item.app_id !== app.app_id)
-          .filter((item) => item.id !== app.id);
+          .filter((item) => item.topic_id === deal.topic_id)
+          .filter((item) => item.app_id !== deal.app_id)
+          .filter((item) => item.id !== deal.id);
         setSimilarApps(similarAppsArray);
 
         const similarDealsFromAppArray = appsResponse
-          .filter((item) => item.app_id === app.app_id)
-          .filter((item) => item.id !== app.id);
+          .filter((item) => item.app_id === deal.app_id)
+          .filter((item) => item.id !== deal.id);
         setSimilarDealsFromApp(similarDealsFromAppArray);
       } catch (e) {
         setError({ message: e.message || 'Failed to fetch data' });
@@ -178,7 +177,7 @@ export const DealView = () => {
     }
 
     fetchSimilarApps();
-  }, [app.topic_id, app.id, app.app_id]);
+  }, [deal.topic_id, deal.id, deal.app_id]);
 
   const fetchCommentsByAppId = useCallback(async (appId) => {
     const response = await fetch(`${apiURL()}/comments?appId=${appId}`);
@@ -187,8 +186,8 @@ export const DealView = () => {
   }, []);
 
   useEffect(() => {
-    fetchCommentsByAppId(id);
-  }, [fetchCommentsByAppId, id]);
+    fetchCommentsByAppId(deal.id);
+  }, [fetchCommentsByAppId, deal.id]);
 
   const navigateBack = () => {
     navigate(-1);
@@ -203,11 +202,11 @@ export const DealView = () => {
       },
       body: JSON.stringify({
         content: commentContent,
-        deal_id: id,
+        deal_id: deal.id,
       }),
     });
     if (response.ok) {
-      fetchCommentsByAppId(id);
+      fetchCommentsByAppId(deal.id);
     }
   };
 
@@ -271,7 +270,7 @@ export const DealView = () => {
   //   if (app?.description) {
   //     fetchData();
   //   }
-  // }, [app.description, app.description_long, app.appDescription]);
+  // }, [deal.description, deal.description_long, deal.appDescription]);
 
   const cardItems = similarApps.map((item) => {
     // const relatedTopics = topics
@@ -340,7 +339,7 @@ export const DealView = () => {
     fetchFavorites();
   }, [fetchFavorites]);
 
-  const addFavorite = async (appId) => {
+  const addFavorite = async (dealId) => {
     const response = await fetch(`${apiURL()}/favorites`, {
       method: 'POST',
       headers: {
@@ -348,7 +347,7 @@ export const DealView = () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        deal_id: appId,
+        deal_id: dealId,
       }),
     });
     if (response.ok) {
@@ -524,7 +523,7 @@ export const DealView = () => {
     <>
       <Helmet>
         <title>
-          {`${String(app?.title).substring(0, 50)}${
+          {`${String(deal?.title).substring(0, 50)}${
             dealCodes.length > 0
               ? ` - ${dealCodesInTitle
                   .slice(0, 3)
@@ -537,7 +536,7 @@ export const DealView = () => {
           content={
             keywords.length > 0
               ? keywords.map((keyword) => keyword.title).join(', ')
-              : `${app?.appTitle} referral code free, ${app?.appTitle} refer a friend, ${app?.appTitle} app discount, ${app?.appTitle} rewards, ${app?.appTitle} coupon code.`
+              : `${deal?.appTitle} referral code free, ${deal?.appTitle} refer a friend, ${deal?.appTitle} app discount, ${deal?.appTitle} rewards, ${deal?.appTitle} coupon code.`
           }
         />
       </Helmet>
@@ -551,7 +550,7 @@ export const DealView = () => {
             )}
 
             <h1 className="hero-header">
-              {`${app?.title}
+              {`${deal?.title}
                 ${
                   dealCodes.length > 0
                     ? ` - ${dealCodesInTitle
@@ -560,21 +559,21 @@ export const DealView = () => {
                     : ''
                 }`}
             </h1>
-            <h3>{app?.appTitle} deal</h3>
+            <h3>{deal?.appTitle} deal</h3>
           </div>
           <img
             className={
               appAppStore?.artworkUrl512 ? 'appview-icon' : 'appview-image'
             }
-            alt={`${app.title}`}
+            alt={`${deal.title}`}
             src={
               appAppStore?.artworkUrl512 ||
               `http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/${
-                app.url_image === '' || app.url_image === null
+                deal.url_image === '' || deal.url_image === null
                   ? 'deal'
-                  : app.url_image
+                  : deal.url_image
               }.${
-                app.url_image === '' || app.url_image === null ? 'svg' : 'png'
+                deal.url_image === '' || deal.url_image === null ? 'svg' : 'png'
               }`
             }
           />
@@ -583,16 +582,16 @@ export const DealView = () => {
             <div className="container-rating">
               Rating
               {user &&
-              allRatings.some((rating) => rating.deal_id === app.id) &&
-              ratings.some((rating) => rating.id === app.id) ? (
+              allRatings.some((rating) => rating.deal_id === deal.id) &&
+              ratings.some((rating) => rating.id === deal.id) ? (
                 <button
                   type="button"
                   className="button-rating"
-                  onClick={(event) => deleteRating(app.id)}
+                  onClick={(event) => deleteRating(deal.id)}
                 >
                   <FontAwesomeIcon icon={faCaretUp} />
                   {
-                    allRatings.filter((rating) => rating.deal_id === app.id)
+                    allRatings.filter((rating) => rating.deal_id === deal.id)
                       .length
                   }
                 </button>
@@ -600,11 +599,11 @@ export const DealView = () => {
                 <button
                   type="button"
                   className="button-rating"
-                  onClick={(event) => addRating(app.id)}
+                  onClick={(event) => addRating(deal.id)}
                 >
                   <FontAwesomeIcon icon={faCaretUp} />
                   {
-                    allRatings.filter((rating) => rating.deal_id === app.id)
+                    allRatings.filter((rating) => rating.deal_id === deal.id)
                       .length
                   }
                 </button>
@@ -619,15 +618,15 @@ export const DealView = () => {
                 >
                   <FontAwesomeIcon icon={faCaretUp} />
                   {
-                    allRatings.filter((rating) => rating.deal_id === app.id)
+                    allRatings.filter((rating) => rating.deal_id === deal.id)
                       .length
                   }
                 </button>
               )}
             </div>
             <div className="container-appview-buttons">
-              {app.appUrl && (
-                <Link to={app.appUrl} target="_blank">
+              {deal.appUrl && (
+                <Link to={deal.appUrl} target="_blank">
                   <Button
                     size="large"
                     secondary
@@ -637,17 +636,17 @@ export const DealView = () => {
                         size="sm"
                       />
                     }
-                    label={`Visit ${app.appTitle} website`}
+                    label={`Visit ${deal.appTitle} website`}
                   />
                 </Link>
               )}
             </div>
             <div>
-              {user && favorites.some((x) => x.id === app.id) ? (
+              {user && favorites.some((x) => x.id === deal.id) ? (
                 <button
                   type="button"
-                  onClick={() => handleDeleteBookmarks(app.id)}
-                  onKeyDown={() => handleDeleteBookmarks(app.id)}
+                  onClick={() => handleDeleteBookmarks(deal.id)}
+                  onKeyDown={() => handleDeleteBookmarks(deal.id)}
                   className="button-bookmark"
                 >
                   Remove deal from saved &nbsp;
@@ -656,8 +655,8 @@ export const DealView = () => {
               ) : user ? (
                 <button
                   type="button"
-                  onClick={() => addFavorite(app.id)}
-                  onKeyDown={() => addFavorite(app.id)}
+                  onClick={() => addFavorite(deal.id)}
+                  onKeyDown={() => addFavorite(deal.id)}
                   className="button-bookmark"
                 >
                   Save this deal &nbsp;
@@ -670,7 +669,7 @@ export const DealView = () => {
                     setOpenModal(true);
                     setModalTitle('Sign up to add bookmarks');
                   }}
-                  onKeyDown={() => addFavorite(app.id)}
+                  onKeyDown={() => addFavorite(deal.id)}
                   className="button-bookmark"
                 >
                   Save <FontAwesomeIcon icon={faHeart} size="lg" />
@@ -683,7 +682,7 @@ export const DealView = () => {
               <>
                 <div className="container-title">
                   <h2>
-                    {app.title} -{' '}
+                    {deal.title} -{' '}
                     {dealCodes.length > 0
                       ? `${showNumberOfCodesInTitle(dealCodes)}`
                       : ''}
@@ -844,7 +843,7 @@ export const DealView = () => {
           {!user && (
             <div className="container-details cta">
               <div>
-                <h2>🔥 Add your {app.appTitle || ''} referral code</h2>
+                <h2>🔥 Add your {deal.appTitle || ''} referral code</h2>
                 <p>Create an account to get started for free</p>
               </div>
               <div>
@@ -872,7 +871,7 @@ export const DealView = () => {
               )}
               <div className="container-header-referral-code">
                 <h2 className="h-no-margin h-no-margin-bottom">
-                  🔥 Add your {app.appTitle || ''} referral code
+                  🔥 Add your {deal.appTitle || ''} referral code
                 </h2>
               </div>
 
@@ -889,8 +888,8 @@ export const DealView = () => {
               {openAddCodeForm && (
                 <>
                   <FormNewCode
-                    selectedOptionValue1={[app.appTitle]}
-                    selectedOptionValue2={[app.title]}
+                    selectedOptionValue1={[deal.appTitle]}
+                    selectedOptionValue2={[deal.title]}
                     className="form-code-appview"
                   />
                   <Link target="_blank" className="link" to="/codes/new">
@@ -968,39 +967,39 @@ export const DealView = () => {
           </div>
           <div className="container-description">
             <div className="container-title">
-              <h2>{app.title}</h2>
+              <h2>{deal.title}</h2>
             </div>
-            {!app.description?.startsWith('Unlock') && (
+            {!deal.description?.startsWith('Unlock') && (
               <p className="app-description main-description">
-                <Markdown>{app.description}</Markdown>
+                <Markdown>{deal.description}</Markdown>
               </p>
             )}
-            {app.description_short && (
+            {deal.description_short && (
               <>
                 <h3>Benefits</h3>
                 <p className="app-description">
-                  <Markdown>{app.description_short}</Markdown>
+                  <Markdown>{deal.description_short}</Markdown>
                 </p>
               </>
             )}
-            {app.description_long && (
+            {deal.description_long && (
               <>
                 <h3>Deal details</h3>
                 <p className="app-description">
                   {' '}
-                  <Markdown>{app.description_long}</Markdown>
+                  <Markdown>{deal.description_long}</Markdown>
                 </p>
               </>
             )}
           </div>
           {/*
-          {app.description_how_to_redeem && (
+          {deal.description_how_to_redeem && (
             <div className="container-description">
               <div className="container-title">
                 <h2>How to redeem?</h2>
               </div>
               <p className="app-description main-description">
-                <Markdown>{app.description_how_to_redeem}</Markdown>
+                <Markdown>{deal.description_how_to_redeem}</Markdown>
               </p>
             </div>
           )}
@@ -1024,10 +1023,10 @@ export const DealView = () => {
               <div className="badges">
                 <p>App: </p>
                 <div>
-                  <Link to={`/apps/${app.app_id}`} target="_blank">
+                  <Link to={`/apps/${deal.app_id}`} target="_blank">
                     <Button
                       secondary
-                      label={app.appTitle}
+                      label={deal.appTitle}
                       size="small"
                       icon={
                         <FontAwesomeIcon
@@ -1044,10 +1043,10 @@ export const DealView = () => {
               <div className="badges">
                 <p>Topic: </p>
                 <div>
-                  <Link to={`/deals/topic/${app.topic_id}`} target="_blank">
+                  <Link to={`/deals/topic/${deal.topic_id}`} target="_blank">
                     <Button
                       secondary
-                      label={app.topicTitle}
+                      label={deal.topicTitle}
                       size="small"
                       icon={
                         <FontAwesomeIcon
@@ -1063,12 +1062,12 @@ export const DealView = () => {
                 <p>Category: </p>
                 <div>
                   <Link
-                    to={`/deals/category/${app.category_id}`}
+                    to={`/deals/category/${deal.category_id}`}
                     target="_blank"
                   >
                     <Button
                       secondary
-                      label={app.categoryTitle}
+                      label={deal.categoryTitle}
                       size="small"
                       icon={
                         <FontAwesomeIcon
@@ -1095,14 +1094,14 @@ export const DealView = () => {
               </div>
             )}
           </div>
-          {app.appAppleId || app.appUrlGooglePlayStore ? (
+          {deal.appAppleId || deal.appUrlGooglePlayStore ? (
             <div className="container-appview-box">
-              <h2>Download {app.appTitle} app</h2>
+              <h2>Download {deal.appTitle} app</h2>
               <div className="container-store-logos">
-                {app.appAppleId && (
+                {deal.appAppleId && (
                   <Link
                     target="_blank"
-                    to={`https://apps.apple.com/app/id${app.appAppleId}`}
+                    to={`https://apps.apple.com/app/id${deal.appAppleId}`}
                     className="simple-link"
                   >
                     <img
@@ -1112,10 +1111,10 @@ export const DealView = () => {
                     />
                   </Link>
                 )}
-                {app.appUrlGooglePlayStore && (
+                {deal.appUrlGooglePlayStore && (
                   <Link
                     target="_blank"
-                    to={app.appUrlGooglePlayStore}
+                    to={deal.appUrlGooglePlayStore}
                     className="simple-link"
                   >
                     <img
@@ -1130,29 +1129,29 @@ export const DealView = () => {
           ) : (
             ''
           )}
-          {/* {app.appAppleId && appAppStore && (
+          {/* {deal.appAppleId && appAppStore && (
             <div className="container-appview-box">
               <h2>{app?.appTitle} app</h2>
               <p className="app-description">{appAppStore?.description}</p>
             </div>
           )} */}
-          {app.appDescription && (
+          {deal.appDescription && (
             <div className="container-appview-box">
-              <h2>{app?.appTitle} app</h2>
+              <h2>{deal?.appTitle} app</h2>
               <p className="app-description">
-                <Markdown>{app?.appDescription}</Markdown>
+                <Markdown>{deal?.appDescription}</Markdown>
               </p>
             </div>
           )}
-          {app.contact && (
+          {deal.contact && (
             <div className="container-appview-box">
-              <h2>{app.title} support</h2>
+              <h2>{deal.title} support</h2>
               <div>
-                <Link to={`mailto:${app.contact}`} target="_blank">
+                <Link to={`mailto:${deal.contact}`} target="_blank">
                   <Button
                     secondary
                     icon={<FontAwesomeIcon icon={faEnvelope} size="sm" />}
-                    label={`Contact ${app.appTitle} support`}
+                    label={`Contact ${deal.appTitle} support`}
                   />
                 </Link>
               </div>
@@ -1174,28 +1173,28 @@ export const DealView = () => {
               icon={faLink}
               className="button-copy"
               onClick={() =>
-                copyToClipboard(`https://www.topappdeals.com/deals/${app.id}`)
+                copyToClipboard(`https://www.topappdeals.com/deals/${deal.id}`)
               }
             />
-            <FacebookShareButton url={`/Apps/${app.id}`}>
+            <FacebookShareButton url={`/Apps/${deal.id}`}>
               <FontAwesomeIcon className="share-icon" icon={faFacebookF} />
             </FacebookShareButton>
             <TwitterShareButton
-              url={`https://www.topappdeals.com/deals/${app.id}`}
-              title={`Check out this GPT App: '${app.title}'`}
+              url={`https://www.topappdeals.com/deals/${deal.id}`}
+              title={`Check out this GPT App: '${deal.title}'`}
               hashtags={['Apps']}
             >
               <FontAwesomeIcon className="share-icon" icon={faTwitter} />
             </TwitterShareButton>
             <LinkedinShareButton
-              url={`https://www.topappdeals.com/deals/${app.id}`}
+              url={`https://www.topappdeals.com/deals/${deal.id}`}
             >
               <FontAwesomeIcon className="share-icon" icon={faLinkedinIn} />
             </LinkedinShareButton>
             <EmailShareButton
               subject="Check out this deal!"
-              body={`This app deal is great: '${app.title}'`}
-              url={`https://www.topappdeals.com/deals/${app.id}`}
+              body={`This app deal is great: '${deal.title}'`}
+              url={`https://www.topappdeals.com/deals/${deal.id}`}
             >
               <FontAwesomeIcon icon={faEnvelope} />
             </EmailShareButton>
@@ -1203,7 +1202,7 @@ export const DealView = () => {
           <ContainerCta user={user} />
           {similarDealsFromApp.length > 0 && (
             <div className="container-alternatives">
-              <h2>🔎 Other deals from {app.appTitle} app</h2>
+              <h2>🔎 Other deals from {deal.appTitle} app</h2>
               <div className="container-cards small-cards">
                 {cardItemsSimilarDealsFromApp}
               </div>
@@ -1211,7 +1210,7 @@ export const DealView = () => {
           )}
           {similarApps.length > 0 && (
             <div className="container-alternatives">
-              <h2>🔎 Similar deals in {app.topicTitle}</h2>
+              <h2>🔎 Similar deals in {deal.topicTitle}</h2>
               <div className="container-cards small-cards">{cardItems}</div>
             </div>
           )}
