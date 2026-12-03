@@ -119,6 +119,7 @@ export const DealView = () => {
         const response = await fetch(`${apiURL()}/deals/${slugParam}`);
         const json = await response.json();
         const dealData = json[0];
+        console.log(dealData, 'dealData');
 
         if (!dealData) throw new Error('Deal not found');
 
@@ -499,6 +500,8 @@ export const DealView = () => {
   const handleGoBack = () => {
     navigate(-1);
   };
+
+  console.log('deal', deal);
 
   useEffect(() => {
     // React Router v6+ keeps track of navigation index

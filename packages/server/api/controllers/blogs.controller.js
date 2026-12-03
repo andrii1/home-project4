@@ -73,7 +73,7 @@ const getBlogsPagination = async (page, column, direction) => {
 
 const getBlogById = async (slug) => {
   if (!slug) {
-    throw new HttpError('Id should be a number', 400);
+    throw new HttpError('No slug', 400);
   }
 
   try {

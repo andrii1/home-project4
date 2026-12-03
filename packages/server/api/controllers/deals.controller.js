@@ -720,9 +720,9 @@ const getAppsBy = async ({
 };
 
 // Get apps by id
-const getAppById = async (id) => {
-  if (!id) {
-    throw new HttpError('Id should be a number', 400);
+const getAppById = async (slug) => {
+  if (!slug) {
+    throw new HttpError('No slug', 400);
   }
   try {
     const app = await knex('deals')
@@ -743,9 +743,9 @@ const getAppById = async (id) => {
       .join('apps', 'deals.app_id', '=', 'apps.id')
       .join('topics', 'apps.topic_id', '=', 'topics.id')
       .join('categories', 'topics.category_id', '=', 'categories.id')
-      .where({ 'deals.id': id });
+      .where({ slug });
     if (app.length === 0) {
-      throw new HttpError(`incorrect entry with the id of ${id}`, 404);
+      throw new HttpError(`Incorrect entry with the slug of ${slug}`, 404);
     }
     return app;
   } catch (error) {

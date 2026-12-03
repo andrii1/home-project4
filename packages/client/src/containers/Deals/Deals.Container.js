@@ -1097,7 +1097,7 @@ export const Deals = () => {
                   cardUrl={
                     pathname.includes('/codes')
                       ? `/codes/${app.id}`
-                      : `/deals/${app.id}`
+                      : `/deals/${app.slug}`
                   }
                   urlImage={
                     app.iconUrl === null
