@@ -355,13 +355,9 @@ export const CodeView = () => {
         <section className="container-appview container-code">
           <div className="header">
             {hasPreviousPage && (
-              <button
-                type="button"
-                onClick={handleGoBack}
-                className="btn-no-style"
-              >
+              <Button secondary onClick={handleGoBack}>
                 ← Go back
-              </button>
+              </Button>
             )}
             <h1 className="hero-header">{`${
               code.dealTitleCode ? code.dealTitleCode : code.dealTitle
