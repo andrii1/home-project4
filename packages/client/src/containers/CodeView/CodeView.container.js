@@ -39,6 +39,7 @@ import { apiURL } from '../../apiURL';
 import './CodeView.styles.css';
 import { useUserContext } from '../../userContext';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
+import { Breadcrumb } from '../../components/Breadcrumb/Breadcrumb.component';
 
 export const CodeView = () => {
   const { id } = useParams();
@@ -366,6 +367,13 @@ export const CodeView = () => {
               code.dealTitleCode ? code.dealTitleCode : code.dealTitle
             } (${code.title})`}</h1>
             {/* <h3>{app.appTitle} code</h3> */}
+            <Breadcrumb
+              items={[
+                { label: 'Home', to: '../' },
+                { label: code?.dealTitle, to: `../deals/${code?.dealSlug}` },
+                { label: `Code: ${code?.title}` },
+              ]}
+            />
           </div>
           <img
             className={

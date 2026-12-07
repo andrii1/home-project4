@@ -21,6 +21,7 @@ import { Loading } from '../../components/Loading/Loading.Component';
 import ImageGallery from 'react-image-gallery';
 import { useLikes } from '../../utils/hooks/useLikes';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
+import { Breadcrumb } from '../../components/Breadcrumb/Breadcrumb.component';
 
 import {
   faEnvelope,
@@ -560,6 +561,9 @@ export const DealView = () => {
                 }`}
             </h1>
             <h3>{deal?.appTitle} deal</h3>
+            <Breadcrumb
+              items={[{ label: 'Home', to: '../' }, { label: deal?.title }]}
+            />
           </div>
           <img
             className={

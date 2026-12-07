@@ -437,7 +437,7 @@ const getAppsBy = async ({
   }
 };
 
-// Get apps by id
+// Get codes by id
 const getAppById = async (id) => {
   if (!id) {
     throw new HttpError('Id should be a number', 400);
@@ -450,6 +450,7 @@ const getAppById = async (id) => {
         'deals.title_code as dealTitleCode',
         'deals.description as dealDescription',
         'deals.description_how_to_redeem as dealDescriptionHowToRedeem',
+        'deals.slug as dealSlug',
         'apps.title as appTitle',
         'apps.id as appId',
         'apps.description as appDescription',
