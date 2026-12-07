@@ -969,33 +969,37 @@ export const DealView = () => {
               </div>
             )}
           </div>
-          <div className="container-description">
-            <div className="container-title">
-              <h2>{deal.title}</h2>
+          {(!deal.description?.startsWith('Unlock') ||
+            deal.description_short ||
+            deal.description_long) && (
+            <div className="container-description">
+              <div className="container-title">
+                <h2>{deal.title}</h2>
+              </div>
+              {!deal.description?.startsWith('Unlock') && (
+                <p className="app-description main-description">
+                  <Markdown>{deal.description}</Markdown>
+                </p>
+              )}
+              {deal.description_short && (
+                <>
+                  <h3>Benefits</h3>
+                  <p className="app-description">
+                    <Markdown>{deal.description_short}</Markdown>
+                  </p>
+                </>
+              )}
+              {deal.description_long && (
+                <>
+                  <h3>Deal details</h3>
+                  <p className="app-description">
+                    {' '}
+                    <Markdown>{deal.description_long}</Markdown>
+                  </p>
+                </>
+              )}
             </div>
-            {!deal.description?.startsWith('Unlock') && (
-              <p className="app-description main-description">
-                <Markdown>{deal.description}</Markdown>
-              </p>
-            )}
-            {deal.description_short && (
-              <>
-                <h3>Benefits</h3>
-                <p className="app-description">
-                  <Markdown>{deal.description_short}</Markdown>
-                </p>
-              </>
-            )}
-            {deal.description_long && (
-              <>
-                <h3>Deal details</h3>
-                <p className="app-description">
-                  {' '}
-                  <Markdown>{deal.description_long}</Markdown>
-                </p>
-              </>
-            )}
-          </div>
+          )}
           {/*
           {deal.description_how_to_redeem && (
             <div className="container-description">
