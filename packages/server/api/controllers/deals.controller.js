@@ -8,7 +8,7 @@
 Can be deleted as soon as the first real controller is added. */
 require('dotenv').config();
 const generateSlug = require('../lib/utils/generateSlug');
-const capitalize = require('../lib/utils/capitalize');
+const { normalizeUrl } = require('../lib/utils/normalizeUrl');
 
 const knex = require('../../config/db');
 const HttpError = require('../lib/utils/http-error');
@@ -143,16 +143,6 @@ async function useChatGptForData(prompt) {
     console.error('OpenAI API error:', error);
     return {}; // fallback if API call fails
   }
-}
-
-// === Timeout wrdealer ===
-async function withTimeout(promise, ms = 15000) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('OpenAI request timeout')), ms),
-    ),
-  ]);
 }
 
 const getDealsAll = async () => {
