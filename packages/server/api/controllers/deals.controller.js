@@ -360,29 +360,32 @@ const getDealsBy = async (params) => {
 };
 
 // Get deals by id
-const getDealById = async (id) => {
-  if (!id) {
-    throw new HttpError('Id should be a number', 400);
+const getDealById = async (slug) => {
+  if (!slug) {
+    throw new HttpError('No slug', 400);
   }
   try {
     const deal = await knex('deals')
       .select(
         'deals.*',
-        'categories.title as categoryTitle',
-        'categories.slug as categorySlug',
+        'apps.title as appTitle',
+        'apps.description as appDescription',
+        'apps.topic_id as topic_id',
+        'apps.apple_id as appAppleId',
+        'apps.url as appUrl',
+        'apps.url_image as appUrlImage',
+        'apps.url_app_store as appUrlAppStore',
+        'apps.url_google_play_store as appUrlGooglePlayStore',
         'topics.title as topicTitle',
-        'topics.slug as topicSlug',
-        'brands.title as brandTitle',
-        'brands.slug as brandSlug',
-        'merchants.title as merchantTitle',
-        'merchants.slug as merchantSlug',
+        'topics.category_id as category_id',
+        'categories.title as categoryTitle',
       )
-      .join('categories', 'deals.category_id', '=', 'categories.id')
-      .join('topics', 'deals.topic_id', '=', 'topics.id')
-
-      .where({ 'deals.slug': id });
+      .join('apps', 'deals.app_id', '=', 'apps.id')
+      .join('topics', 'apps.topic_id', '=', 'topics.id')
+      .join('categories', 'topics.category_id', '=', 'categories.id')
+      .where('deals.slug', slug);
     if (deal.length === 0) {
-      throw new HttpError(`incorrect entry with the id of ${id}`, 404);
+      throw new HttpError(`incorrect entry with the slug of ${slug}`, 404);
     }
     return deal;
   } catch (error) {
