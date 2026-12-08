@@ -1,17 +1,38 @@
+/* eslint-disable guard-for-in */
+/* eslint-disable no-restricted-syntax */
+/* eslint-disable no-promise-executor-return */
+/* eslint-disable one-var */
+/* eslint-disable no-console */
 /* eslint-disable import/no-extraneous-dependencies */
 /* TODO: This is an example controller to illustrate a server side controller.
 Can be deleted as soon as the first real controller is added. */
-
 require('dotenv').config();
+const generateSlug = require('../lib/utils/generateSlug');
+const capitalize = require('../lib/utils/capitalize');
+
 const knex = require('../../config/db');
 const HttpError = require('../lib/utils/http-error');
-const { normalizeUrl } = require('../lib/utils/normalizeUrl');
-const generateSlug = require('../lib/utils/generateSlug');
 const OpenAI = require('openai');
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY, // make sure this is set in your .env
 });
+
+const getOppositeOrderDirection = (direction) => {
+  let lastItemDirection;
+  if (direction === 'asc') {
+    lastItemDirection = 'desc';
+  } else if (direction === 'desc') {
+    lastItemDirection = 'asc';
+  }
+  return lastItemDirection;
+};
+
+function toMySQLTimestamp(datetimeStr) {
+  if (!datetimeStr) return null;
+  const d = new Date(datetimeStr);
+  return d.toISOString().slice(0, 19).replace('T', ' '); // "YYYY-MM-DD HH:MM:SS"
+}
 
 // Helper: ensure the slug is unique by checking the DB
 async function ensureUniqueSlug(baseSlug) {
@@ -31,19 +52,69 @@ async function ensureUniqueSlug(baseSlug) {
 
 // Helper: check if a slug already exists in the database
 async function slugExists(slug) {
-  const existing = await knex('deals').where({ slug }).first();
+  const existing = await knex('tags').where({ slug }).first();
   return !!existing;
 }
 
-const getOppositeOrderDirection = (direction) => {
-  let lastItemDirection;
-  if (direction === 'asc') {
-    lastItemDirection = 'desc';
-  } else if (direction === 'desc') {
-    lastItemDirection = 'asc';
+// Helper: ensure the slug is unique by checking the DB
+async function ensureUniqueSlugItems(baseSlug, table) {
+  let slug = baseSlug;
+  let counter = 1;
+
+  // eslint-disable-next-line no-await-in-loop
+  while (await slugExistsItems(slug, table)) {
+    const suffix = `-${counter}`;
+    const maxBaseLength = 200 - suffix.length;
+    slug = `${baseSlug.slice(0, maxBaseLength)}${suffix}`;
+    counter += 1;
   }
-  return lastItemDirection;
-};
+
+  return slug;
+}
+
+// Helper: check if a slug already exists in the database
+async function slugExistsItems(slug, table) {
+  const existing = await knex(table).where({ slug }).first();
+  return !!existing;
+}
+
+async function createItems(prompt, table) {
+  const completion = await openai.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.7,
+    max_tokens: 3000,
+  });
+
+  const string = completion.choices[0].message.content.trim();
+
+  const array = string
+    .split(',')
+    .map((tag) => (typeof tag === 'string' ? tag.trim() : null))
+    .filter(Boolean);
+
+  const itemsIds = await Promise.all(
+    array.map(async (item) => {
+      const existing = await knex(table)
+        .whereRaw('LOWER(title) = ?', [item.toLowerCase()])
+        .first();
+
+      if (existing) {
+        return existing.id;
+      }
+
+      const baseSlug = generateSlug(item);
+      const uniqueSlug = await ensureUniqueSlugItems(baseSlug, table);
+
+      const [itemId] = await knex(table).insert({
+        title: item,
+        slug: uniqueSlug,
+      }); // just use the ID
+      return itemId;
+    }),
+  );
+  return itemsIds;
+}
 
 function safeJsonParse(text) {
   try {
@@ -74,562 +145,547 @@ async function useChatGptForData(prompt) {
   }
 }
 
-const getAppsAll = async () => {
+// === Timeout wrdealer ===
+async function withTimeout(promise, ms = 15000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('OpenAI request timeout')), ms),
+    ),
+  ]);
+}
+
+const getDealsAll = async () => {
   try {
-    const apps = knex('deals')
-      .select(
-        'deals.*',
-        'apps.title as appTitle',
-        'apps.topic_id as topic_id',
-        'apps.description as appDescription',
-        'apps.url as appUrl',
-        'apps.apple_id as appAppleId',
-        'apps.url_image as appUrlImage',
-        'topics.title as topicTitle',
-        'topics.category_id as category_id',
-        'categories.title as categoryTitle',
-      )
-      .join('apps', 'deals.app_id', '=', 'apps.id')
-      .join('topics', 'apps.topic_id', '=', 'topics.id')
-      .join('categories', 'topics.category_id', '=', 'categories.id');
-    return apps;
+    const deals = knex('deals')
+      .select('deals.*', 'categories.title as categoryTitle')
+      .join('categories', 'deals.category_id', '=', 'categories.id');
+    return deals;
   } catch (error) {
     return error.message;
   }
 };
 
-const getApps = async (page, column, direction) => {
-  const lastItemDirection = getOppositeOrderDirection(direction);
+const pricingFiltersMap = {
+  free: (qb) => qb.orWhere('deals.pricing_free', true),
+  freemium: (qb) => qb.orWhere('deals.pricing_freemium', true),
+  'ios-paid': (qb) => qb.orWhere('deals.pricing_ios_deal_paid', true),
+  'ios-free': (qb) => qb.orWhere('deals.pricing_ios_deal_free', true),
+  subscription: (qb) => qb.orWhere('deals.pricing_subscription', true),
+  'one-time': (qb) => qb.orWhere('deals.pricing_one_time', true),
+  trial: (qb) => qb.orWhere('deals.pricing_trial_available', true),
+};
+
+const platformsFiltersMap = {
+  'browser-extension': (qb) => qb.orWhereNotNull('deals.url_chrome_extension'),
+  ios: (qb) => qb.orWhereNotNull('deals.dealle_id'),
+  android: (qb) => qb.orWhereNotNull('deals.url_google_play_store'),
+  windows: (qb) => qb.orWhereNotNull('deals.url_windows'),
+  mac: (qb) => qb.orWhereNotNull('deals.url_mac'),
+};
+
+const socialMediaFiltersMap = {
+  twitter: (qb) => qb.orWhereNotNull('deals.url_x'),
+  discord: (qb) => qb.orWhereNotNull('deals.url_discord'),
+};
+
+const otherFiltersMap = {
+  'open-source': (qb) => qb.orWhere('deals.is_open_source', true),
+  ai: (qb) => qb.orWhere('deals.is_ai_powered', true),
+};
+
+const getDealsBy = async (params) => {
+  const {
+    page = 0,
+    column = 'id',
+    direction = 'asc',
+    categories,
+    apps,
+    pricing,
+    topics,
+    socials,
+    other,
+    search,
+    tags,
+    highlights,
+    useCases,
+  } = params;
+
+  const lastItemDirection = direction === 'asc' ? 'desc' : 'asc';
+
+  // --- Helper functions ---
+  const applyMappedFilter = (qb, valueCSV, map) => {
+    if (!valueCSV) return;
+    const arr = valueCSV.split(',');
+    qb.where(function () {
+      arr.forEach((item) => {
+        const fn = map[item];
+        if (fn) fn(this);
+      });
+    });
+  };
+
+  const applyManyToManyFilter = (qb, valueCSV, joinTable, targetTable, key) => {
+    if (!valueCSV) return;
+
+    const arr = valueCSV.split(',');
+    const foreignKey = foreignKeyMap[key];
+
+    qb.whereIn('deals.id', function () {
+      this.select(`${joinTable}.deal_id`)
+        .from(joinTable)
+        .join(targetTable, `${joinTable}.${foreignKey}`, `${targetTable}.id`)
+        .whereIn(`${targetTable}.slug`, arr);
+    });
+  };
+
+  const tableMap = {
+    // tags: 'tags',
+    // highlights: 'highlights',
+    // userTypes: 'userTypes',
+    // occasions: 'occasions',
+    // useCases: 'useCases',
+  };
+
+  const foreignKeyMap = {
+    // tags: 'tag_id',
+    // highlights: 'highlight_id',
+    // userTypes: 'userType_id',
+    // occasions: 'occasion_id',
+    // useCases: 'useCase_id',
+  };
+
+  const joinMap = {
+    // tags: 'tagsDeals',
+    // highlights: 'highlightsDeals',
+    // userTypes: 'userTypesDeals',
+    // occasions: 'occasionsDeals',
+    // useCases: 'useCasesDeals',
+  };
+
   try {
-    const getModel = () =>
-      knex('deals')
+    // --- Base query ---
+    const getModel = () => {
+      return knex('deals')
         .select(
           'deals.*',
-          'apps.title as appTitle',
-          'apps.apple_id as appAppleId',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'apps.topic_id as topic_id',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
           'categories.title as categoryTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id');
-    const lastItem = await getModel()
-      .orderBy(column, lastItemDirection)
-      .limit(1);
-    const data = await getModel()
-      .orderBy(column, direction)
-      .offset(page * 10)
-      .limit(10)
-      .select();
-    return {
-      lastItem: lastItem[0],
-      data,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsPagination = async (column, direction, page, size) => {
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
+          'categories.slug as categorySlug',
           'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .orderBy(column, direction);
-    const totalCount = await getModel()
-      .count('deals.id', { as: 'rows' })
-      .groupBy('deals.id');
-    const data = await getModel()
-      .offset(page * size)
-      .limit(size)
-      .select();
-    const dataExport = await getModel().select();
+          'topics.slug as topicSlug',
+          knex.raw(`(
+        SELECT COUNT(*)
+        FROM favorites
+        WHERE favorites.deal_id = deals.id
+      ) as favoritesCount`),
 
-    return {
-      totalCount: totalCount.length,
-      data,
-      dataExport,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsSearch = async (search, column, direction, page, size) => {
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .orderBy(column, direction)
-        .where('deals.title', 'like', `%${search}%`);
-    const totalCount = await getModel()
-      .count('deals.id', { as: 'rows' })
-      .groupBy('deals.id');
-    const data = await getModel()
-      .offset(page * size)
-      .limit(size)
-      .select();
-    const dataExport = await getModel().select();
-
-    return {
-      totalCount: totalCount.length,
-      data,
-      dataExport,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByCategoriesSearch = async (
-  search,
-  categories,
-  column,
-  direction,
-  page,
-  size,
-) => {
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .whereIn('category_id', categories)
-        .where('deals.title', 'like', `%${search}%`)
-        .orderBy(column, direction);
-    const totalCount = await getModel()
-      .count('deals.id', { as: 'rows' })
-      .groupBy('deals.id');
-    const data = await getModel()
-      .offset(page * size)
-      .limit(size)
-      .select();
-    const dataExport = await getModel().select();
-    return {
-      totalCount: totalCount.length,
-      data,
-      dataExport,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByCategories = async (categories) => {
-  try {
-    const apps = await knex('deals')
-      .select(
-        'deals.*',
-        'apps.title as appTitle',
-        'apps.description as appDescription',
-        'apps.url as appUrl',
-        'apps.url_image as appUrlImage',
-        'topics.title as topicTitle',
-        'topics.category_id as category_id',
-        'categories.title as categoryTitle',
-      )
-      .join('apps', 'deals.app_id', '=', 'apps.id')
-      .join('topics', 'apps.topic_id', '=', 'topics.id')
-      .join('categories', 'topics.category_id', '=', 'categories.id')
-      .whereIn('category_id', categories);
-
-    return apps;
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getDealsByApp = async (app) => {
-  try {
-    const apps = await knex('deals')
-      .select(
-        'deals.*',
-        'apps.title as appTitle',
-        'apps.description as appDescription',
-        'apps.url as appUrl',
-        'apps.url_image as appUrlImage',
-      )
-      .join('apps', 'deals.app_id', '=', 'apps.id')
-      .where('app_id', app);
-
-    return apps;
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByTopicsSearch = async (
-  search,
-  topics,
-  column,
-  direction,
-  page,
-  size,
-) => {
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .whereIn('topic_id', topics)
-        .where('deals.title', 'like', `%${search}%`)
-        .orderBy(column, direction);
-    const totalCount = await getModel()
-      .count('deals.id', { as: 'rows' })
-      .groupBy('deals.id');
-    const data = await getModel()
-      .offset(page * size)
-      .limit(size)
-      .select();
-    const dataExport = await getModel().select();
-    return {
-      totalCount: totalCount.length,
-      data,
-      dataExport,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByTopics = async (topics) => {
-  try {
-    const apps = await knex('deals')
-      .select(
-        'deals.*',
-        'apps.title as appTitle',
-        'apps.description as appDescription',
-        'apps.url as appUrl',
-        'apps.url_image as appUrlImage',
-        'topics.title as topicTitle',
-        'topics.category_id as category_id',
-        'categories.title as categoryTitle',
-      )
-      .join('apps', 'deals.app_id', '=', 'apps.id')
-      .join('topics', 'apps.topic_id', '=', 'topics.id')
-      .join('categories', 'topics.category_id', '=', 'categories.id')
-      .whereIn('topic_id', topics)
-      .orderBy('id', 'asc');
-    return apps;
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByCategory = async (category, page, column, direction) => {
-  const lastItemDirection = getOppositeOrderDirection(direction);
-  try {
-    const getModel = () =>
-      knex('apps')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
+          knex.raw(`(
+        SELECT COUNT(*)
+        FROM ratings
+        WHERE ratings.deal_id = deals.id
+      ) as ratingsCount`),
         )
         .join('apps', 'deals.app_id', '=', 'apps.id')
         .join('topics', 'apps.topic_id', '=', 'topics.id')
         .join('categories', 'topics.category_id', '=', 'categories.id')
-        .where({
-          'topics.category_id': category,
-        });
+        .modify((qb) => {
+          // --- Simple filters ---
+          if (categories) qb.whereIn('categories.slug', categories.split(','));
+          if (topics) qb.whereIn('topics.slug', topics.split(','));
+          if (apps) qb.whereIn('apps.slug', apps.split(','));
+          applyMappedFilter(qb, pricing, pricingFiltersMap);
+          applyMappedFilter(qb, socials, socialMediaFiltersMap);
+          applyMappedFilter(qb, other, otherFiltersMap);
 
-    const lastItem = await getModel()
-      .orderBy(column, lastItemDirection)
-      .limit(1);
-    const data = await getModel()
-      .orderBy(column, direction)
-      .offset(page * 10)
-      .limit(10)
-      .select();
-    return {
-      lastItem: lastItem[0],
-      data,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsByTopic = async (topic, page, column, direction) => {
-  const lastItemDirection = getOppositeOrderDirection(direction);
-  try {
-    const getModel = () =>
-      knex('apps')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .where({ topic_id: topic });
-    const lastItem = await getModel()
-      .orderBy(column, lastItemDirection)
-      .limit(1);
-    const data = await getModel()
-      .orderBy(column, direction)
-      .offset(page * 10)
-      .limit(10)
-      .select();
-    return {
-      lastItem: lastItem[0],
-      data,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsBySearchTerm = async (page, column, direction, searchTerm) => {
-  const lastItemDirection = getOppositeOrderDirection(direction);
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-          'searches.id as searchId',
-          'searches.title as searchTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .join('searchesDeals', 'searchesDeals.deal_id', '=', 'deals.id')
-        .join('searches', 'searches.id', '=', 'searchesDeals.search_id')
-        .where('searches.id', '=', `${searchTerm}`);
-    const lastItem = await getModel()
-      .orderBy(column, lastItemDirection)
-      .limit(1);
-    const data = await getModel()
-      .orderBy(column, direction)
-      .offset(page * 10)
-      .limit(10)
-      .select();
-    return {
-      lastItem: lastItem[0],
-      data,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-const getAppsBy = async ({
-  page,
-  column,
-  direction,
-  filteredTopics,
-  filteredCategories,
-  filteredApps,
-  filteredPricing,
-  filteredDetails,
-  search,
-}) => {
-  const lastItemDirection = getOppositeOrderDirection(direction);
-  try {
-    const getModel = () =>
-      knex('deals')
-        .select(
-          'deals.*',
-          'apps.title as appTitle',
-          'apps.description as appDescription',
-          'apps.url as appUrl',
-          'apps.url_image as appUrlImage',
-          'apps.topic_id as topic_id',
-          'apps.apple_id as appAppleId',
-          'topics.title as topicTitle',
-          'topics.category_id as category_id',
-          'categories.title as categoryTitle',
-        )
-        .join('apps', 'deals.app_id', '=', 'apps.id')
-        .join('topics', 'apps.topic_id', '=', 'topics.id')
-        .join('categories', 'topics.category_id', '=', 'categories.id')
-        .modify((queryBuilder) => {
-          if (filteredTopics !== undefined) {
-            queryBuilder.where('topic_id', filteredTopics);
-          }
-          if (filteredCategories !== undefined) {
-            queryBuilder.where('topics.category_id', filteredCategories);
-          }
-          if (filteredApps !== undefined) {
-            queryBuilder.where('app_id', filteredApps);
-          }
-          if (filteredPricing !== undefined) {
-            queryBuilder.whereIn('apps.pricing_type', filteredPricing);
-          }
-          if (
-            filteredDetails !== undefined &&
-            filteredDetails.includes('Browser extension')
-          ) {
-            queryBuilder.whereNotNull('apps.url_chrome_extension');
-          }
-          if (
-            filteredDetails !== undefined &&
-            filteredDetails.includes('iOS app available')
-          ) {
-            queryBuilder.whereNotNull('apps.url_app_store');
-          }
-          if (
-            filteredDetails !== undefined &&
-            filteredDetails.includes('Android app available')
-          ) {
-            queryBuilder.whereNotNull('apps.url_google_play_store');
-          }
-
-          if (
-            filteredDetails !== undefined &&
-            filteredDetails.includes('Social media contacts')
-          ) {
-            queryBuilder
-              .whereNotNull('apps.url_x')
-              .orWhereNotNull('apps.url_discord');
-          }
-          if (search !== undefined) {
-            queryBuilder.where(function () {
-              this.where('deals.description', 'like', `%${search}%`)
-                .orWhere('deals.description_long', 'like', `%${search}%`)
-                .orWhere('deals.title', 'like', `%${search}%`)
-                .orWhere('apps.description', 'like', `%${search}%`);
+          // --- Search ---
+          if (search) {
+            const arr = search.split(',');
+            qb.where(function () {
+              arr.forEach((term) => {
+                this.orwhere('deals.description', 'like', `%${term}%`)
+                  .orWhere('deals.description_long', 'like', `%${term}%`)
+                  .orWhere('deals.title', 'like', `%${term}%`)
+                  .orWhere('apps.description', 'like', `%${term}%`);
+              });
             });
           }
+
+          // --- Many-to-many filters ---
+          const manyToMany = {
+            // tags,
+            // highlights,
+            // useCases,
+          };
+          for (const key in manyToMany) {
+            applyManyToManyFilter(
+              qb,
+              manyToMany[key],
+              joinMap[key],
+              tableMap[key],
+              key,
+            );
+          }
         });
-    const lastItem = await getModel()
-      .orderBy(column, lastItemDirection)
-      .limit(1);
-    const data = await getModel()
-      .orderBy(column, direction)
-      .offset(page * 10)
-      .limit(10)
-      .select();
-    return {
-      lastItem: lastItem[0],
-      data,
     };
+
+    // --- Sorting ---
+    const applySorting = (qb, col, dir) => {
+      if (col === 'highestRated') qb.orderBy('ratingsCount', dir);
+      else if (col === 'mostBookmarked') qb.orderBy('favoritesCount', dir);
+      else qb.orderBy(`deals.${col}`, dir);
+    };
+
+    const baseQuery = getModel();
+
+    // --- Data query ---
+    const dataQuery = baseQuery
+      .clone()
+      .modify((qb) => applySorting(qb, column, direction))
+      .offset(page * 10)
+      .limit(10);
+
+    // --- Last item for pagination ---
+    const lastQuery = baseQuery
+      .clone()
+      .modify((qb) => applySorting(qb, column, lastItemDirection))
+      .limit(1);
+
+    const data = await dataQuery;
+    const lastItem = await lastQuery;
+
+    return { lastItem: lastItem[0], data };
   } catch (error) {
     return error.message;
   }
 };
 
-// Get apps by id
-const getAppById = async (slug) => {
-  if (!slug) {
-    throw new HttpError('No slug', 400);
+// Get deals by id
+const getDealById = async (id) => {
+  if (!id) {
+    throw new HttpError('Id should be a number', 400);
   }
   try {
-    const app = await knex('deals')
+    const deal = await knex('deals')
       .select(
         'deals.*',
-        'apps.title as appTitle',
-        'apps.description as appDescription',
-        'apps.topic_id as topic_id',
-        'apps.apple_id as appAppleId',
-        'apps.url as appUrl',
-        'apps.url_image as appUrlImage',
-        'apps.url_app_store as appUrlAppStore',
-        'apps.url_google_play_store as appUrlGooglePlayStore',
-        'topics.title as topicTitle',
-        'topics.category_id as category_id',
         'categories.title as categoryTitle',
+        'categories.slug as categorySlug',
+        'topics.title as topicTitle',
+        'topics.slug as topicSlug',
+        'brands.title as brandTitle',
+        'brands.slug as brandSlug',
+        'merchants.title as merchantTitle',
+        'merchants.slug as merchantSlug',
       )
-      .join('apps', 'deals.app_id', '=', 'apps.id')
-      .join('topics', 'apps.topic_id', '=', 'topics.id')
-      .join('categories', 'topics.category_id', '=', 'categories.id')
-      .where('deals.slug', slug);
-    if (app.length === 0) {
-      throw new HttpError(`Incorrect entry with the slug of ${slug}`, 404);
+      .join('categories', 'deals.category_id', '=', 'categories.id')
+      .join('topics', 'deals.topic_id', '=', 'topics.id')
+
+      .where({ 'deals.slug': id });
+    if (deal.length === 0) {
+      throw new HttpError(`incorrect entry with the id of ${id}`, 404);
     }
-    return app;
+    return deal;
   } catch (error) {
     return error.message;
   }
 };
 
 // post
-const createApps = async (token, body) => {
+// const createDeals = async (token, body) => {
+//   try {
+//     const userUid = token.split(' ')[1];
+//     const user = (await knex('users').where({ uid: userUid }))[0];
+//     if (!user) {
+//       throw new HttpError('User not found', 401);
+//     }
+//     await knex('deals').insert({
+//       title: body.title,
+//       description: body.description,
+//       topic_id: body.topic_id,
+//       user_id: user.id,
+//     });
+//     return {
+//       successful: true,
+//     };
+//   } catch (error) {
+//     return error.message;
+//   }
+// };
+
+const createDealNode = async (token, body) => {
   try {
     const userUid = token.split(' ')[1];
     const user = (await knex('users').where({ uid: userUid }))[0];
-    if (!user) {
-      throw new HttpError('User not found', 401);
-    }
+    if (!user) throw new HttpError('User not found', 401);
+
+    // === Check for existing deals ===
+
+    const existingDeal = await knex('deals')
+      .where('external_id', body.external_id)
+      .andWhere('topic_id', body.topic_id)
+      .first();
+
+    if (existingDeal)
+      return {
+        successful: true,
+        existing: true,
+        dealId: existingDeal.id,
+        dealTitle: body.title,
+        dealExternalId: existingDeal.external_id,
+      };
+
+    // === Tags ===
+    const promptTags = `Create 3-5 niche, detailed, long tail tags for this deal: "${
+      body.title
+    }"${
+      body.url ? ` with link ${body.url}` : ''
+    }. Tag should be without hashtag, multiple words allowed, and not contain 'deal'. Return tags separated by comma.`;
+    const tagsString = (
+      await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [{ role: 'user', content: promptTags }],
+        temperature: 0.7,
+        max_tokens: 3000,
+      })
+    ).choices[0].message.content.trim();
+
+    const tagsArray = tagsString
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (body.tag) tagsArray.push(body.tag);
+
+    const tagIds = await Promise.all(
+      tagsArray.map(async (tag) => {
+        const existingTag = await knex('tags')
+          .whereRaw('LOWER(title) = ?', [tag.toLowerCase()])
+          .first();
+        if (existingTag) return existingTag.id;
+        const uniqueSlug = await ensureUniqueSlug(generateSlug(tag));
+        const [tagId] = await knex('tags').insert({
+          title: tag,
+          slug: uniqueSlug,
+        });
+        return tagId;
+      }),
+    );
+
+    // === Prepare deal info ===
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'user',
+          content: `Write a short, engaging description for deal "${
+            body.title
+          }".${
+            body.url ? ` Here is a link ${body.url} for reference` : ''
+          }. Do not include link in description.`,
+        },
+      ],
+      temperature: 0.7,
+      max_tokens: 3000,
+    });
+    const description = completion.choices[0].message.content.trim();
+
+    const completionMetaDescription = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'user',
+          content: `Write a short, engaging meta description SEO for deal "${
+            body.title
+          }"${
+            body.url ? ` ,here is a link ${body.url} for reference only` : ''
+          }. Do not include link in description. Maximum 150 characters.`,
+        },
+      ],
+      temperature: 0.7,
+      max_tokens: 3000,
+    });
+    const metaDescription =
+      completionMetaDescription.choices[0].message.content.trim();
+
+    //     // === Pricing + Attributes ===
+
+    //     const [pricingData, attributesData, faqData] = await Promise.all([
+    //       useChatGptForData(
+    //         `Given the deal "${body.title}"${
+    //           dealUrl ? ` with website ${dealUrl}` : ''
+    //         }${
+    //           description ? ` and description: \"${description}\"` : ''
+    //         }, determine its pricing model.
+
+    // Return JSON with keys:
+    // {
+    //   "pricing_freemium": true/false,
+    //   "pricing_subscription": true/false,
+    //   "pricing_one_time": true/false,
+    //   "pricing_trial_available": true/false,
+    //   "pricing_details": "short human-readable text about pricing, e.g. '$9/mo or $89/year'",
+    //   "pricing_url": "official pricing page URL if available, otherwise null",
+    //   "pricing_free": true/false
+    // }
+
+    // Respond ONLY with valid JSON.`,
+    //       ),
+
+    //       useChatGptForData(
+    //         `Based on the deal "${body.title}"${
+    //           dealUrl ? ` with website ${dealUrl}` : ''
+    //         }${
+    //           description ? ` and description: \"${description}\"` : ''
+    //         }, determine if:
+
+    // Return JSON with keys:
+    // {
+    //   "is_ai_powered": true/false,
+    //   "is_open_source": true/false,
+    //   "url_chrome_extension": url for browser extension (if available),
+    //   "url_google_play_store": url for android deal (if available),
+    //   "url_windows": url for windows deal (if available),
+    //   "url_mac": url for mac deal (if available),
+    //   "url_x": url for X/twitter account (if available),
+    //   "url_discord": url for discord account (if available),
+    //   "url_fb": url for Facebook account (if available),
+    //   "url_linkedin": url for linkedin account (if available),
+    //   "e-mail": e-mail (if available, can be support e-mail),
+    // }
+
+    // Respond ONLY with valid JSON.`,
+    //       ),
+
+    //       useChatGptForData(
+    //         `Based on the deal "${body.title}"${
+    //           dealUrl ? ` with website ${dealUrl}` : ''
+    //         }${
+    //           description ? ` and description: \"${description}\"` : ''
+    //         }, determine if:
+
+    // - How to create an account in deal "${body.title}".
+    // - How to delete an account in deal "${body.title}".
+    // - How to contact support in deal "${body.title}".
+    // - How to cancel subscription for deal "${body.title}".
+    // - How to change profile picture in deal "${body.title}".
+    // - How to log in "${body.title}".
+    // - How to log out "${body.title}".
+    // - Is deal "${body.title}" on Android?
+    // - Deal "${body.title}" doesn't work? Any common bugs? How to solve them?
+    // - Is deal "${body.title}" safe to use? Is it legit or scammy?
+    // - Can you make money with deal "${body.title}"?
+    // - Does it make sense to upgrade in deal "${
+    //           body.title
+    //         }"? What are main highlights of premium version.
+    // - Can you use deal "${
+    //           body.title
+    //         }" for free? Any ways to credits/coins for free? Either via promos, invite codes, completing tasks, etc.
+    // - How to use "${body.title}"? Longer description.
+
+    // Return JSON with keys:
+    // {
+    //     "faq_create_account": answer,
+    //     "faq_delete_account": answer,
+    //     "faq_contact_support": answer,
+    //     "faq_cancel_subscription": answer,
+    //     "faq_change_profile_picture": answer,
+    //     "faq_log_in": answer,
+    //     "faq_log_out": answer,
+    //     "faq_is_deal_on_android": answer,
+    //     "faq_deal_doesnt_work_bugs": answer,
+    //     "faq_is_safe_to_use": answer,
+    //     "faq_how_to_make_money": answer,
+    //     "faq_should_you_upgrade": answer,
+    //     "faq_can_use_for_free": answer,
+    //     "description_how_to_use": answer,
+
+    // }
+
+    // Respond ONLY with valid JSON.`,
+    //       ),
+    //     ]);
 
     const baseSlug = generateSlug(body.title);
-    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+    const uniqueSlug = await ensureUniqueSlugItems(baseSlug, 'deals');
 
-    await knex('deals').insert({
-      title: body.title,
+    // === Insert deal ===
+
+    const [dealId] = await knex('deals').insert({
+      ...body,
       slug: uniqueSlug,
-      description: body.description,
-      topic_id: body.topic_id,
-      user_id: user.id,
+      description_ai: description,
+      meta_description: metaDescription,
     });
+
+    // const [dealId] = await knex('deals').insert({
+    //   external_id: body.external_id,
+    //   title: body.title,
+    //   slug: uniqueSlug,
+    //   price: body.price,
+    //   rating: body.rating,
+    //   reviews: body.reviews,
+    //   url: body.url,
+    //   url_affiliate: body.url_affiliate,
+    //   discount_percentage: body.discount_percentage,
+    //   category_id: body.category_id,
+    //   city_id: body.city_id,
+    //   topic_id: body.topic_id,
+    //   description_ai: description,
+    //   meta_description: metaDescription,
+    // });
+
+    // === Prompt builder ===
+    const buildPrompt = (type, title, url, descriptionParam, quantity) => {
+      const examples = {
+        highlights:
+          'E.g. Durable waterproof design, multi-device compatibility',
+        useCases: 'E.g. Efficient power delivery, organized device management',
+      };
+
+      let base = `for this deal: \"${title}\"`;
+      if (url) base += ` with website ${url}`;
+      if (descriptionParam) base += ` and description: \"${descriptionParam}\"`;
+
+      return `Create niche, detailed, long tail ${type} ${base}. ${
+        examples[type]
+      }. ${capitalize(
+        type,
+      )} should be without hashtag, can be multiple words. Maximum ${quantity} ${type}. Return ${type} separated by comma.`;
+    };
+
+    // === Highlights, UserTypes, Occasions, UseCases, Industries ===
+    const highlightsIds = await createItems(
+      buildPrompt('highlights', body.title, body.url, description, '5'),
+      'highlights',
+    );
+    const useCasesIds = await createItems(
+      buildPrompt('useCases', body.title, body.url, description, '5'),
+      'useCases',
+    );
+
+    // === Relations ===
+    const insertRelations = async (table, key, ids) =>
+      Promise.all(
+        ids.map((id) => knex(table).insert({ deal_id: dealId, [key]: id })),
+      );
+    await insertRelations('tagsDeals', 'tag_id', tagIds);
+    await insertRelations('highlightsDeals', 'highlight_id', highlightsIds);
+    await insertRelations('useCasesDeals', 'useCase_id', useCasesIds);
+
     return {
       successful: true,
+      dealId,
+      external_id: body.external_id,
+      dealTitle: body.title,
+      url: body.url,
     };
   } catch (error) {
     return error.message;
   }
 };
 
-const createDealNode = async (token, body) => {
+// edit
+const editDeal = async (token, updatedDealId, body) => {
   try {
     const userUid = token.split(' ')[1];
     const user = (await knex('users').where({ uid: userUid }))[0];
@@ -637,96 +693,16 @@ const createDealNode = async (token, body) => {
       throw new HttpError('User not found', 401);
     }
 
-    // Optional: check for existing deal
-    // const existing = await knex('deals')
-    //   .whereRaw('LOWER(title) = ?', [body.title.toLowerCase()])
-    //   .first();
-
-    const existing = await knex('deals')
-      .whereRaw('LOWER(title) = ?', [body.title.toLowerCase()])
-      .orWhere('app_id', body.app_id)
-      .first();
-
-    if (existing) {
-      return {
-        successful: true,
-        existing: true,
-        dealId: existing.id,
-        dealTitle: body.title,
-      };
+    if (!updatedDealId) {
+      throw new HttpError('updatedDealId should be a number', 400);
     }
 
-    let appTitle;
-    if (body.apple_id) {
-      const existingApp = await knex('apps')
-        .whereRaw('LOWER(apple_id) = ?', [String(body.apple_id).toLowerCase()])
-        .first();
-      appTitle = existingApp.title;
-    } else {
-      const normalizedUrl = normalizeUrl(body.url);
-      const existingApp = await knex('apps')
-        .where({ url: normalizedUrl })
-        .first();
-      appTitle = existingApp.title;
-    }
-
-    const baseSlug = generateSlug(body.title);
-    const uniqueSlug = await ensureUniqueSlug(baseSlug);
-
-    // if (existingApp) {
-    //   appId = existingApp.id;
-    // } else {
-    //   const [newApp] = await knex('apps').insert({
-    //     title: body.topicTitle,
-    //   });
-    //   topicId = newTopic;
-    // }
-
-    // let description;
-    // if (body.description) {
-    //   description = body.description;
-    // } else {
-    //   // Generate a short description using OpenAI
-    //   const prompt = `Write a short, engaging description for deal "${body.title}" for app "${appTitle}".`;
-
-    //   const completion = await openai.chat.completions.create({
-    //     model: 'gpt-4o-mini',
-    //     messages: [{ role: 'user', content: prompt }],
-    //     temperature: 0.7,
-    //     max_tokens: 100,
-    //   });
-
-    //   description = completion.choices[0].message.content.trim();
-    // }
-
-    const [descriptionData] = await Promise.all([
-      useChatGptForData(`
-Given deal "${body.title}" for app "${appTitle}".
-
-Return JSON with keys:
-{
-  "description_how_to_redeem": "write a short guide how to redeem this deal either in app or website"
-}
-
-Respond ONLY with valid JSON.
-  `),
-    ]);
-
-    console.log('descriptionData', descriptionData);
-
-    const [dealId] = await knex('deals').insert({
-      title: body.title,
-      slug: uniqueSlug,
-      app_id: body.app_id,
-      user_id: user.id,
+    await knex('deals').where({ id: updatedDealId }).update({
       description: body.description,
-      ...descriptionData,
     });
 
     return {
       successful: true,
-      dealId,
-      dealTitle: body.title,
     };
   } catch (error) {
     return error.message;
@@ -734,20 +710,10 @@ Respond ONLY with valid JSON.
 };
 
 module.exports = {
-  getApps,
-  getAppsPagination,
-  getAppsSearch,
-  getAppsByCategories,
-  getAppsByCategoriesSearch,
-  getAppsByTopics,
-  getAppsByTopic,
-  getAppsBy,
-  getAppsByTopicsSearch,
-  getAppsByCategory,
-  getAppById,
-  getAppsAll,
-  createApps,
-  getAppsBySearchTerm,
-  getDealsByApp,
+  getDealsBy,
+  getDealById,
+  getDealsAll,
+  // createDeals,
+  editDeal,
   createDealNode,
 };
