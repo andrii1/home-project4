@@ -11,15 +11,11 @@ const dealsController = require('../controllers/deals.controller');
 router.get('/', (req, res, next) => {
   if (
     req.query.categories ||
+    req.query.topics ||
+    req.query.apps ||
     req.query.pricing ||
-    req.query.platforms ||
-    req.query.socials ||
     req.query.other ||
     req.query.search ||
-    req.query.tags ||
-    req.query.highlights ||
-    req.query.useCases ||
-    req.query.industries ||
     req.query.page
   ) {
     // const array = req.query.filteredTopics.split(',');
@@ -30,14 +26,10 @@ router.get('/', (req, res, next) => {
         direction: req.query.direction,
         categories: req.query.categories,
         pricing: req.query.pricing,
-        platforms: req.query.platforms,
-        socials: req.query.socials,
+        topics: req.query.topics,
+        apps: req.query.apps,
         other: req.query.other,
         search: req.query.search,
-        tags: req.query.tags,
-        highlights: req.query.highlights,
-        useCases: req.query.useCases,
-        industries: req.query.industries,
       })
       .then((result) => res.json(result))
       .catch(next);
@@ -54,7 +46,7 @@ router.get('/', (req, res, next) => {
 router.post('/', (req, res, next) => {
   const { token } = req.headers;
   dealsController
-    .createDeals(token, req.body)
+    .createDeal(token, req.body)
     .then((result) => res.json(result))
     .catch(next);
 });
@@ -62,14 +54,6 @@ router.post('/', (req, res, next) => {
 router.get('/:id', (req, res, next) => {
   dealsController
     .getDealById(req.params.id)
-    .then((result) => res.json(result))
-    .catch(next);
-});
-
-router.patch('/:id', (req, res, next) => {
-  const { token } = req.headers;
-  dealsController
-    .editDeal(token, req.params.id, req.body)
     .then((result) => res.json(result))
     .catch(next);
 });

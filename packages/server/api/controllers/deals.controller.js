@@ -203,15 +203,11 @@ const getDealsBy = async (params) => {
     column = 'id',
     direction = 'asc',
     categories,
-    apps,
-    pricing,
     topics,
-    socials,
-    other,
+    apps,
     search,
-    tags,
-    highlights,
-    useCases,
+    pricing,
+    other,
   } = params;
 
   const lastItemDirection = direction === 'asc' ? 'desc' : 'asc';
