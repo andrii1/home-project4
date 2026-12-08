@@ -51,7 +51,7 @@ import { FormNewCode } from '../../components/FormNewCode/FormNewCode.component'
 import { getMostUsedWords } from '../../utils/getMostUsedWords';
 
 export const DealView = () => {
-  const { slugParam } = useParams();
+  const { slug } = useParams();
   const [openModal, setOpenModal] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [openToast, setOpenToast] = useState(false);
@@ -117,7 +117,7 @@ export const DealView = () => {
       setError(null);
 
       try {
-        const response = await fetch(`${apiURL()}/deals/${slugParam}`);
+        const response = await fetch(`${apiURL()}/deals/${slug}`);
         const json = await response.json();
         const dealData = json[0];
 
@@ -138,7 +138,7 @@ export const DealView = () => {
     };
 
     fetchData();
-  }, [slugParam]);
+  }, [slug]);
 
   useEffect(() => {
     async function fetchAppAppStore(appleId) {

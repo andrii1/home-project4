@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import './App.css';
 import { Categories } from './containers/Categories/Categories.Container';
 import { AllApps } from './containers/AllApps/AllApps.Container';
-import { Deals } from './containers/Deals/Deals.Container';
+// import { Deals } from './containers/Deals/Deals.Container';
 import { LandingPage } from './containers/LandingPage/LandingPage.Container';
 import TestPage from './containers/TestPage/TestPage.Container';
 import { Prompts } from './containers/Prompts/Prompts.Container';
@@ -28,6 +28,7 @@ import { SubmitThread } from './containers/SubmitThread/SubmitThread.Container';
 import { ThreadView } from './containers/ThreadView/ThreadView.container';
 import { Blog } from './containers/Blog/Blog.Container';
 import { BlogView } from './containers/BlogView/BlogView.Container';
+import { Deals } from './containers/Deals/Deals.Container';
 
 function App() {
   return (
@@ -41,8 +42,10 @@ function App() {
             <Route path="/landing" element={<LandingPage />} />
             <Route path="/test" element={<Prompts />} />
             <Route path="/all-apps" element={<AllApps />} />
+            <Route exact path="/deals/:slug" element={<DealView />} />
+            <Route path="/deals/*" element={<Deals />} />
             <Route path="/categories" element={<Categories />} />
-            <Route exact path="/deals/:slugParam" element={<DealView />} />
+            {/* <Route path="/tags" element={<Tags />} /> */}
             <Route exact path="/apps/:id" element={<AppView />} />
             <Route
               exact

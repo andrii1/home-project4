@@ -1,6 +1,11 @@
-/* eslint-disable no-nested-ternary */
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Link, useParams, useLocation } from 'react-router-dom';
+import {
+  Link,
+  useParams,
+  useNavigate,
+  useLocation,
+  useSearchParams,
+} from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import './Deals.Style.css';
 import { apiURL } from '../../apiURL';
@@ -12,10 +17,15 @@ import DropDownView from '../../components/CategoriesListDropDown/CategoriesList
 // eslint-disable-next-line import/no-extraneous-dependencies
 import InfiniteScroll from 'react-infinite-scroll-component';
 import Modal from '../../components/Modal/Modal.Component';
-import Toast from '../../components/Toast/Toast.Component';
 import { useUserContext } from '../../userContext';
 import { capitalize } from '../../utils/capitalize';
-import { removeMarkdown } from '../../utils/removeMarkdown';
+import { getPageMeta } from '../../utils/getPageMeta';
+import {
+  PRICING_OPTIONS,
+  PLATFORMS_OPTIONS,
+  SOCIALS_OPTIONS,
+  OTHER_OPTIONS,
+} from '../../lib/constants/filters';
 
 import {
   faSearch,
@@ -25,454 +35,271 @@ import {
   faBookmark as faBookmarkSolid,
   faBookOpen,
 } from '@fortawesome/free-solid-svg-icons';
+import { ListFilter, X } from 'lucide-react';
+import MultiSelectDropdown from '../../components/MultiSelectDropdown/MultiSelectDropdown.component';
 
-const sortOptions = ['Recent', 'Trending', 'A-Z', 'Z-A'];
+const tabs = ['Categories', 'Tags'];
 
 export const Deals = () => {
   const { user } = useUserContext();
   const location = useLocation();
-  const { pathname } = location;
-  const {
-    topicIdParam,
-    categoryIdParam,
-    appIdParam,
-    searchTermIdParam,
-    searchParam,
-  } = useParams();
+  // const { searchParam } = useParams();
   const [searchTerms, setSearchTerms] = useState();
-  const [searchTermsDb, setSearchTermsDb] = useState([]);
+  const [sortOrder, setSortOrder] = useState('Recent');
 
-  const [resultsHome, setResultsHome] = useState([]);
-
-  const [topics, setTopics] = useState([]);
   const [openModal, setOpenModal] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
-  const [openToast, setOpenToast] = useState(false);
-  const [animation, setAnimation] = useState('');
   const [categories, setCategories] = useState([]);
-  const [appTitles, setAppTitles] = useState([]);
-  const [filteredTopics, setFilteredTopics] = useState([]);
-  const [filteredPricingPreview, setFilteredPricingPreview] = useState([]);
-  const [filteredDetailsPreview, setFilteredDetailsPreview] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [highlights, setHighlights] = useState([]);
+  const [platforms, setPlatforms] = useState([]);
+  const [userTypes, setUserTypes] = useState([]);
+  const [occasions, setOccasions] = useState([]);
+  const [useCases, setUseCases] = useState([]);
+  const [countries, setCountries] = useState([]);
+  const [areas, setAreas] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [filteredCategories, setFilteredCategories] = useState([]);
+  const [filteredTags, setFilteredTags] = useState([]);
+  const [filteredHighlights, setFilteredHighlights] = useState([]);
+  const [filteredUseCases, setFilteredUseCases] = useState([]);
+
   const [filteredPricing, setFilteredPricing] = useState([]);
-  const [filteredDetails, setFilteredDetails] = useState([]);
-  const [filtersSubmitted, setFiltersSubmitted] = useState(false);
+  const [filteredPlatforms, setFilteredPlatforms] = useState([]);
+  const [filteredSocials, setFilteredSocials] = useState([]);
+  const [filteredOther, setFilteredOther] = useState([]);
+  const [filteredSearch, setFilteredSearch] = useState([]);
   const [showFiltersContainer, setShowFiltersContainer] = useState(false);
-  const [showTopicsContainer, setShowTopicsContainer] = useState(false);
+  const [showCategoriesContainer, setShowCategoriesContainer] = useState(false);
   const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [loadingFirstFetch, setLoadingFirstFetch] = useState(false);
-  const [listView, setListView] = useState(window.innerWidth <= 768);
+  const [isLoading, setIsLoading] = useState(false);
+  const [listView, setListView] = useState(false);
   const [page, setPage] = useState(0);
   const [counter, setCounter] = useState(0);
-  const [apps, setApps] = useState({});
-  const [dealsTrending, setDealsTrending] = useState({});
+  const [deals, setDeals] = useState({});
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [orderBy, setOrderBy] = useState({ column: 'id', direction: 'desc' });
-  const [sortOrder, setSortOrder] = useState('Recent');
-  const [codesPage, setCodesPage] = useState(false);
+  const [orderBy, setOrderBy] = useState({
+    column: 'id',
+    direction: 'desc',
+  });
 
-  const [pricingOptionsChecked, setPricingOptionsChecked] = useState([
-    { title: 'Free', checked: false },
-    { title: 'Paid with a free plan', checked: false },
-    { title: 'Paid with a free trial', checked: false },
-    { title: 'Paid', checked: false },
-  ]);
-  const [detailsOptionsChecked, setDetailsOptionsChecked] = useState([
-    { title: 'Browser extension', checked: false },
-    { title: 'iOS app available', checked: false },
-    { title: 'Android app available', checked: false },
-    { title: 'Social media contacts', checked: false },
-  ]);
-
-  // changing list view depending on window size???
-
-  const handleWindowSizeChange = useCallback(async () => {
-    if (window.innerWidth <= 768) {
-      return setListView(true);
-    }
-
-    return setListView(false);
-  }, []);
-
-  useEffect(() => {
-    window.addEventListener('resize', handleWindowSizeChange);
-    return () => {
-      window.removeEventListener('resize', handleWindowSizeChange);
-    };
-  }, [handleWindowSizeChange]);
-
-  // end of change list view
-
-  useEffect(() => {
-    if (pathname.includes('/codes')) {
-      setCodesPage(true);
-    }
-  }, [pathname]);
-
-  // useEffect(() => {
-  //   if (
-  //     !pathname.includes('/deals') &&
-  //     orderBy.column !== 'title' &&
-  //     orderBy.column !== 'id'
-  //   ) {
-  //     setOrderBy({ column: undefined, direction: undefined, trending: true });
-  //   }
-  // }, [pathname, orderBy.column]);
-
-  // useEffect(() => {
-  //   if (pathname.includes('/deals')) {
-  //     setOrderBy({ ...orderBy, trending: false });
-  //   }
-  // }, [pathname, orderBy]);
-
-  // useEffect(() => {
-  //   if (pathname !== '/') {
-  //     setOrderByTrending(false);
-  //   }
-  // }, [pathname]);
-
-  // useEffect(() => {
-  //   if (
-  //     topicIdParam !== undefined ||
-  //     categoryIdParam !== undefined ||
-  //     searchTermIdParam !== undefined ||
-  //     appIdParam !== undefined ||
-  //     orderBy.column !== undefined ||
-  //     orderBy.direction !== undefined
-  //   ) {
-  //     if (orderBy.column !== undefined) {
-  //       setOrderBy({ ...orderBy, trending: false });
-  //     } else {
-  //       setOrderBy({ column: 'id', direction: 'desc', trending: false });
-  //     }
-  //   }
-  // }, [
-  //   appIdParam,
-  //   categoryIdParam,
-  //   filteredDetails,
-  //   filteredPricing,
-  //   orderBy,
-  //   searchTermIdParam,
-  //   topicIdParam,
-  // ]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState('Categories');
+  const [showTagsContainer, setShowTagsContainer] = useState(false);
+  const [showSearchContainer, setShowSearchContainer] = useState(false);
+  const [searchTrending, setSearchTrending] = useState([]);
+  const navigate = useNavigate();
+  const [filtersReady, setFiltersReady] = useState(false);
 
   const toggleModal = () => {
     setOpenModal(false);
     document.body.style.overflow = 'visible';
   };
 
+  const parseFiltersFromPath = useCallback(() => {
+    // Remove "/deals/" from the start
+    const path = location.pathname.replace(/^\/deals\/?/, '');
+    const parts = path.split('/');
+
+    const filters = {};
+    for (let i = 0; i < parts.length; i += 2) {
+      const key = parts[i];
+      const value = parts[i + 1];
+      if (key && value) {
+        filters[key] = value.split(',');
+      }
+    }
+    return filters;
+  }, [location.pathname]);
+
+  // set filters from url
+  useEffect(() => {
+    const filters = parseFiltersFromPath();
+
+    setFilteredCategories(filters.categories || []);
+    setFilteredTags(filters.tags || []);
+    setFilteredHighlights(filters.highlights || []);
+    setFilteredUseCases(filters.useCases || []);
+    setFilteredPricing(filters.pricing || []);
+    setFilteredPlatforms(filters.platforms || []);
+    setFilteredSocials(filters.socials || []);
+    setFilteredOther(filters.other || []);
+    setFilteredSearch(filters.search || []);
+    setFiltersReady(true); // <---- ADD THIS
+  }, [location.pathname, parseFiltersFromPath]);
+
   // first fetch
   useEffect(() => {
-    setLoading(true);
-    setLoadingFirstFetch(true);
+    if (!filtersReady) return; // ⛔ Wait until filters loaded
+    setPage(0);
+    setIsLoading(true);
+    const params = new URLSearchParams({
+      page: 0,
+      column: orderBy.column,
+      direction: orderBy.direction,
+    });
+
+    // Categories
+    if (filteredCategories.length > 0) {
+      params.append('categories', filteredCategories.join(','));
+    }
+
+    // Tags
+    if (filteredTags.length > 0) {
+      params.append('tags', filteredTags.join(','));
+    }
+
+    // Highlights
+    if (filteredHighlights.length > 0) {
+      params.append('highlights', filteredHighlights.join(','));
+    }
+
+    // useCases
+    if (filteredUseCases.length > 0) {
+      params.append('useCases', filteredUseCases.join(','));
+    }
+
+    // Pricing
+    if (filteredPricing.length > 0) {
+      params.append('pricing', filteredPricing.join(','));
+    }
+
+    // Platforms
+    if (filteredPlatforms.length > 0) {
+      params.append('platforms', filteredPlatforms.join(','));
+    }
+
+    // Socials
+    if (filteredSocials.length > 0) {
+      params.append('socials', filteredSocials.join(','));
+    }
+
+    // Other
+    if (filteredOther.length > 0) {
+      params.append('other', filteredOther.join(','));
+    }
+
+    // Search
+    if (filteredSearch.length > 0) {
+      params.append('search', filteredSearch.join(','));
+    }
+
+    const url = `${apiURL()}/deals?${params.toString()}`;
 
     async function fetchData() {
-      // const url = `${apiURL()}/${
-      //   pathname.includes('/codes') ? `codes` : `deals`
-      // }?page=0&column=${orderBy.column}&direction=${orderBy.direction}${
-      //   topicIdParam !== undefined ? `&filteredTopics=${topicIdParam}` : ''
-      // }${searchParam !== undefined ? `&search=${searchParam}` : ''}${
-      //   categoryIdParam !== undefined
-      //     ? `&filteredCategories=${categoryIdParam}`
-      //     : ''
-      // }${
-      //   searchTermIdParam !== undefined
-      //     ? `&searchTerm=${searchTermIdParam}`
-      //     : ''
-      // }${appIdParam !== undefined ? `&filteredApps=${appIdParam}` : ''}${
-      //   filtersSubmitted && filteredPricing.length > 0
-      //     ? `&filteredPricing=${encodeURIComponent(filteredPricing)}`
-      //     : ''
-      // }${
-      //   filtersSubmitted && filteredDetails.length > 0
-      //     ? `&filteredDetails=${encodeURIComponent(filteredDetails)}`
-      //     : ''
-      // }`;
-
-      const endpoint = pathname.includes('/codes') ? 'codes' : 'deals';
-      // const url = new URL(`${apiURL()}/${endpoint}`);
-      let url = `${apiURL()}/${endpoint}`;
-
-      const params = new URLSearchParams();
-
-      // Always include page
-      params.append('page', 0);
-
-      // Regular sorting mode
-      params.append('column', orderBy.column);
-      params.append('direction', orderBy.direction);
-
-      if (topicIdParam !== undefined)
-        params.append('filteredTopics', topicIdParam);
-      if (searchParam !== undefined) params.append('search', searchParam);
-      if (categoryIdParam !== undefined)
-        params.append('filteredCategories', categoryIdParam);
-      if (searchTermIdParam !== undefined)
-        params.append('searchTerm', searchTermIdParam);
-      if (appIdParam !== undefined) params.append('filteredApps', appIdParam);
-
-      if (filtersSubmitted && filteredPricing.length > 0)
-        params.append('filteredPricing', JSON.stringify(filteredPricing));
-      if (filtersSubmitted && filteredDetails.length > 0)
-        params.append('filteredDetails', JSON.stringify(filteredDetails));
-
-      // Build final URL
-      // url.search = params.toString();
-
-      url += `?${params.toString()}`;
-
       const response = await fetch(url);
       const json = await response.json();
 
       let hasMore = true;
-      if (
-        json.data.some((item) => item.id === json.lastItem.id) ||
-        json.lastItem === undefined
-      ) {
+      if (json.data?.some((item) => item.id === json.lastItem.id)) {
         hasMore = false;
       }
 
-      const arrayWithAppleIds = json.data
-        .map((deal) => deal.appAppleId)
-        .filter((deal) => deal !== null)
-        .join(',');
-      let appIcons;
-      if (arrayWithAppleIds) {
-        const responseAppIcons = await fetch(
-          `${apiURL()}/appsAppStore/${arrayWithAppleIds}`,
-        );
-        const jsonAppIcons = await responseAppIcons.json();
-        appIcons = jsonAppIcons.results;
-      } else {
-        appIcons = [];
-      }
-
-      const arrayWithIcons = json.data.map((deal) => ({
-        ...deal,
-        iconUrl: appIcons?.some((e) => e.trackId.toString() === deal.appAppleId)
-          ? appIcons
-              .filter(
-                (appleId) => appleId.trackId.toString() === deal.appAppleId,
-              )
-              .map((item) => item.artworkUrl512)[0]
-              .toString()
-          : null,
-      }));
-
-      setApps({
-        data: arrayWithIcons,
+      setDeals({
+        data: json.data,
         lastItem: json.lastItem,
         hasMore,
       });
-      setPage((prevPage) => prevPage + 1);
-      setLoading(false);
-      setLoadingFirstFetch(false);
-    }
-
-    async function fetchDataTrending() {
-      const response = await fetch(`${apiURL()}/deals`);
-      const allDeals = await response.json();
-      const responseAnalytics = await fetch(`${apiURL()}/analytics`);
-      const dealsAnalytics = await responseAnalytics.json();
-
-      const dealsWithAnalytics = allDeals
-        .map((deal) => ({
-          ...deal,
-          activeUsers: dealsAnalytics?.some(
-            (e) => e.dealId.toString() === deal.id.toString(),
-          )
-            ? dealsAnalytics
-                .filter((item) => item.dealId.toString() === deal.id.toString())
-                .map((item) => item.activeUsers)
-                .toString()
-            : null,
-        }))
-        .filter((item) => item.activeUsers)
-        .sort((a, b) => {
-          return b.activeUsers - a.activeUsers;
-        });
-      const lastItem = dealsWithAnalytics.slice(-1)[0];
-
-      setDealsTrending({ deals: dealsWithAnalytics, lastItem });
-
-      const dealsWithPage = dealsWithAnalytics.slice(0, 10);
-
-      let hasMore = true;
-      if (dealsWithPage.some((item) => item.id === lastItem.id)) {
-        hasMore = false;
-      }
-
-      const arrayWithAppleIds = dealsWithPage
-        .map((deal) => deal.appAppleId)
-        .filter((deal) => deal !== null)
-        .join(',');
-      let appIcons;
-      if (arrayWithAppleIds) {
-        const responseAppIcons = await fetch(
-          `${apiURL()}/appsAppStore/${arrayWithAppleIds}`,
-        );
-        const jsonAppIcons = await responseAppIcons.json();
-        appIcons = jsonAppIcons.results;
-      } else {
-        appIcons = [];
-      }
-
-      const arrayWithIcons = dealsWithPage.map((deal) => ({
-        ...deal,
-        iconUrl: appIcons?.some((e) => e.trackId.toString() === deal.appAppleId)
-          ? appIcons
-              .filter(
-                (appleId) => appleId.trackId.toString() === deal.appAppleId,
-              )
-              .map((item) => item.artworkUrl512)[0]
-              .toString()
-          : null,
-      }));
-
-      setApps({
-        data: arrayWithIcons,
-        lastItem,
-        hasMore,
-      });
-      setPage((prevPage) => prevPage + 1);
-      setLoading(false);
-      setLoadingFirstFetch(false);
+      // setPage((prevPage) => prevPage + 1);
+      setPage(1);
+      setIsLoading(false);
     }
 
     fetchData();
-
-    // if (pathname === '/' && orderByTrending) {
-    //   fetchDataTrending();
-    // } else {
-    //   fetchData();
-    // }
-    // if (
-    //   topicIdParam !== undefined ||
-    //   categoryIdParam !== undefined ||
-    //   searchTermIdParam !== undefined ||
-    //   appIdParam !== undefined ||
-    //   orderBy.column !== undefined ||
-    //   orderBy.direction !== undefined
-    // ) {
-    //   fetchData();
-    // } else {
-    //   fetchDataTrending();
-    // }
-    // if (orderBy.trending) {
-    //   fetchDataTrending();
-    // } else {
-    //   // setOrderByTrending(false);
-    //
-    // }
   }, [
-    categoryIdParam,
-    topicIdParam,
-    appIdParam,
-    searchTermIdParam,
+    filteredCategories,
     orderBy.column,
     orderBy.direction,
-    filteredDetails,
     filteredPricing,
-    filtersSubmitted,
-    pathname,
-    searchParam,
+    filteredTags,
+    filteredPlatforms,
+    filteredSocials,
+    filteredOther,
+    filteredHighlights,
+    filteredUseCases,
+    searchParams,
+    filteredSearch,
+    filtersReady,
   ]);
 
   const fetchApps = async () => {
-    setLoading(true);
+    if (!filtersReady) return; // ⛔ Wait until filters loaded
+    setIsLoading(true);
     setError(null);
 
-    // const url = `${apiURL()}/${
-    //   pathname.includes('/codes') ? `codes` : `deals`
-    // }?page=${page}&column=${orderBy.column}&direction=${orderBy.direction}${
-    //   topicIdParam !== undefined ? `&filteredTopics=${topicIdParam}` : ''
-    // }${searchParam !== undefined ? `&search=${searchParam}` : ''}${
-    //   categoryIdParam !== undefined
-    //     ? `&filteredCategories=${categoryIdParam}`
-    //     : ''
-    // }${appIdParam !== undefined ? `&filteredApps=${appIdParam}` : ''}${
-    //   searchTermIdParam !== undefined ? `&searchTerm=${searchTermIdParam}` : ''
-    // }${
-    //   filtersSubmitted && filteredPricing.length > 0
-    //     ? `&filteredPricing=${encodeURIComponent(filteredPricing)}`
-    //     : ''
-    // }${
-    //   filtersSubmitted && filteredDetails.length > 0
-    //     ? `&filteredDetails=${encodeURIComponent(filteredDetails)}`
-    //     : ''
-    // }`;
+    const params = new URLSearchParams({
+      page,
+      column: orderBy.column,
+      direction: orderBy.direction,
+    });
 
-    const endpoint = pathname.includes('/codes') ? 'codes' : 'deals';
-    // const url = new URL(`${apiURL()}/${endpoint}`);
-    let url = `${apiURL()}/${endpoint}`;
+    // Categories
+    if (filteredCategories.length > 0) {
+      params.append('categories', filteredCategories.join(','));
+    }
 
-    const params = new URLSearchParams();
+    // Tags
+    if (filteredTags.length > 0) {
+      params.append('tags', filteredTags.join(','));
+    }
 
-    // Always include page
-    params.append('page', page);
+    // Highlights
+    if (filteredHighlights.length > 0) {
+      params.append('highlights', filteredHighlights.join(','));
+    }
 
-    // Regular sorting mode
-    params.append('column', orderBy.column);
-    params.append('direction', orderBy.direction);
+    // useCases
+    if (filteredUseCases.length > 0) {
+      params.append('useCases', filteredUseCases.join(','));
+    }
 
-    if (topicIdParam !== undefined)
-      params.append('filteredTopics', topicIdParam);
-    if (searchParam !== undefined) params.append('search', searchParam);
-    if (categoryIdParam !== undefined)
-      params.append('filteredCategories', categoryIdParam);
-    if (searchTermIdParam !== undefined)
-      params.append('searchTerm', searchTermIdParam);
-    if (appIdParam !== undefined) params.append('filteredApps', appIdParam);
+    // Pricing
+    if (filteredPricing.length > 0) {
+      params.append('pricing', filteredPricing.join(','));
+    }
 
-    if (filtersSubmitted && filteredPricing.length > 0)
-      params.append('filteredPricing', JSON.stringify(filteredPricing));
-    if (filtersSubmitted && filteredDetails.length > 0)
-      params.append('filteredDetails', JSON.stringify(filteredDetails));
+    // Platforms
+    if (filteredPlatforms.length > 0) {
+      params.append('platforms', filteredPlatforms.join(','));
+    }
 
-    // Build final URL
-    // url.search = params.toString();
+    // Socials
+    if (filteredSocials.length > 0) {
+      params.append('socials', filteredSocials.join(','));
+    }
 
-    url += `?${params.toString()}`;
+    // Other
+    if (filteredOther.length > 0) {
+      params.append('other', filteredOther.join(','));
+    }
+
+    // Search
+    // if (search && search.trim() !== '') {
+    //   params.append('search', search.trim());
+    // }
+
+    // Search
+    if (filteredSearch.length > 0) {
+      params.append('search', filteredSearch.join(','));
+    }
+
+    const url = `${apiURL()}/deals?${params.toString()}`;
 
     const response = await fetch(url);
     const json = await response.json();
 
-    // setApps({ data: json.data, totalCount: json.totalCount, hasMore });
+    // setDeals({ data: json.data, totalCount: json.totalCount, hasMore });
 
     let hasMore = true;
 
-    if (
-      json.data.some((item) => item.id === json.lastItem.id) ||
-      json.lastItem === undefined
-    ) {
+    if (json.data?.some((item) => item.id === json.lastItem.id)) {
       hasMore = false;
     }
 
-    const arrayWithAppleIds = json.data
-      .map((deal) => deal.appAppleId)
-      .filter((deal) => deal !== null)
-      .join(',');
-
-    const responseAppIcons = await fetch(
-      `${apiURL()}/appsAppStore/${arrayWithAppleIds}`,
-    );
-    const jsonAppIcons = await responseAppIcons.json();
-    const appIcons = jsonAppIcons.results;
-
-    const arrayWithIcons = json.data.map((deal) => ({
-      ...deal,
-      iconUrl: appIcons?.some((e) => e.trackId.toString() === deal.appAppleId)
-        ? appIcons
-            .filter((appleId) => appleId.trackId.toString() === deal.appAppleId)
-            .map((item) => item.artworkUrl512)[0]
-            .toString()
-        : null,
-    }));
-
-    setApps((prevItems) => {
+    setDeals((prevItems) => {
       return {
-        data: [...prevItems.data, ...arrayWithIcons],
+        data: [...prevItems.data, ...json.data],
         lastItem: json.lastItem,
         hasMore,
       };
@@ -481,376 +308,439 @@ export const Deals = () => {
     setPage((prev) => prev + 1);
   };
 
-  const setupUrlFilters = useCallback(async () => {
-    let urlFilters = '';
-    if (filteredTopics.length > 0) {
-      urlFilters = `?filteredTopics=${filteredTopics}`;
-    }
-    return urlFilters;
-  }, [filteredTopics]);
-  useEffect(() => {
-    async function fetchAppsSearch() {
-      const responseApps = await fetch(`${apiURL()}/deals/`);
+  // useEffect(() => {
+  //   async function fetchAppsSearch() {
+  //     const responseApps = await fetch(`${apiURL()}/deals/`);
 
-      const responseAppsJson = await responseApps.json();
+  //     const responseAppsJson = await responseApps.json();
 
-      if (searchTerms) {
-        const filteredSearch = responseAppsJson.filter(
-          (item) =>
-            item.title.toLowerCase().includes(searchTerms.toLowerCase()) ||
-            item.description
-              .toLowerCase()
-              .includes(searchTerms.toLowerCase()) ||
-            item.topicTitle.toLowerCase().includes(searchTerms.toLowerCase()) ||
-            item.categoryTitle
-              .toLowerCase()
-              .includes(searchTerms.toLowerCase()),
-        );
-        setResultsHome(filteredSearch);
-      }
-    }
-    fetchAppsSearch();
-  }, [searchTerms]);
-
-  // const fetchApps = useCallback(async () => {
-  //   // const urlFilters = await setupUrlFilters();
-  //   let url;
-  //   if (topicIdParam) {
-  //     url = `${apiURL()}/apps/?filteredTopics=${topicIdParam}&page=${page}`;
-  //   } else if (categoryIdParam) {
-  //     url = `${apiURL()}/apps/?filteredCategories=${categoryIdParam}&page=${page}`;
-  //   } else {
-  //     url = `${apiURL()}/apps/?page=${page}`;
+  //     if (searchTerms) {
+  //       const filteredSearch = responseAppsJson.filter(
+  //         (item) =>
+  //           item.title.toLowerCase().includes(searchTerms.toLowerCase()) ||
+  //           item.description
+  //             .toLowerCase()
+  //             .includes(searchTerms.toLowerCase()) ||
+  //           item.categoryTitle
+  //             .toLowerCase()
+  //             .includes(searchTerms.toLowerCase()),
+  //       );
+  //       setResultsHome(filteredSearch);
+  //     }
   //   }
-
-  //   const response = await fetch(url);
-  //   const appsResponse = await response.json();
-  //   setApps((prevItems) => [...prevItems, ...appsResponse]);
-
-  //   // setApps(appsResponse);
-
-  //   // const promptsExportReady = promptsResponse.dataExport.map((prompt) => {
-  //   //   return {
-  //   //     id: prompt.id,
-  //   //     prompt: prompt.title,
-  //   //     category: prompt.categoryTitle,
-  //   //     topic: prompt.topicTitle,
-  //   //   };
-  //   // });
-  //   // setPromptsExport(promptsExportReady);
-  //   setIsLoading(false);
-  // }, [topicIdParam, categoryIdParam, page]);
+  //   fetchAppsSearch();
+  // }, [searchTerms]);
 
   // useEffect(() => {
-  //   setIsLoading(true);
-  //   fetchApps();
-  // }, [fetchApps]);
+  //   if (!filtersReady) return;
+
+  //   setPage(0);
+  // }, [
+  //   // ALL filters that should trigger a reset
+  //   filteredCategories,
+  //   filteredTags,
+  //   filteredHighlights,
+  //   filteredUserTypes,
+  //   filteredOccasions,
+  //   filteredUseCases,
+  //   filteredIndustries,
+  //   filteredPlatforms,
+  //   filteredSocials,
+  //   filteredOther,
+  //   filteredPricing,
+  //   filteredSearch,
+  //   filtersReady,
+
+  //   // sorting
+  //   sortOrder,
+
+  //   // URL (only if you want URL → filters sync)
+  //   location.pathname,
+  // ]);
 
   // useEffect(() => {
   //   setPage(0);
-  // }, [location]);
+  // }, [filteredDetails]);
 
   useEffect(() => {
-    setPage(0);
-  }, [pathname]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [sortOrder]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [filteredPricing]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [filteredDetails]);
-
-  // useEffect(() => {
-  //   setPage(0);
-  // }, [orderByTrending]);
-
-  // useEffect(() => {
-  //   setCounter((prev) => prev + 1);
-  // }, []);
-  // console.log('counter', counter);
-
-  // const handleObserver = useCallback((entries) => {
-  //   const target = entries[0];
-
-  //   console.log('test12');
-  //   if (entries.length > 1) return;
-  //   if (target.isIntersecting) {
-  //     setPage((prev) => prev + 1);
-  //   }
-  // }, []);
-
-  // useEffect(() => {
-  //   const option = {
-  //     root: null,
-  //     rootMargin: '20px',
-  //     threshold: 0,
-  //   };
-  //   const observer = new IntersectionObserver(handleObserver, option);
-  //   if (loader.current) {
-  //     observer.observe(loader.current);
-  //   }
-  // }, [handleObserver]);
-
-  useEffect(() => {
-    async function fetchTopics() {
-      const response = await fetch(`${apiURL()}/topics/`);
-      const topicsResponse = await response.json();
-      setTopics(topicsResponse);
-    }
-
     async function fetchCategories() {
-      const response = await fetch(`${apiURL()}/categories`);
-      const categoriesResponse = await response.json();
-      setCategories(categoriesResponse);
+      const response = await fetch(`${apiURL()}/categories/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setCategories(sorted);
     }
 
-    async function fetchAppTitles() {
-      const response = await fetch(`${apiURL()}/apps/`);
-      const appTitlesResponse = await response.json();
-      setAppTitles(appTitlesResponse);
+    async function fetchTags() {
+      const response = await fetch(`${apiURL()}/tags/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setTags(sorted);
     }
 
-    // fetchApps();
-    fetchTopics();
+    async function fetchPlatforms() {
+      const response = await fetch(`${apiURL()}/platforms/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setPlatforms(sorted);
+    }
+
+    async function fetchHighlights() {
+      const response = await fetch(`${apiURL()}/highlights/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setHighlights(sorted);
+    }
+
+    async function fetchUseCases() {
+      const response = await fetch(`${apiURL()}/useCases/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setUseCases(sorted);
+    }
+
     fetchCategories();
-    fetchAppTitles();
+    fetchTags();
+    fetchHighlights();
+    fetchPlatforms();
+    fetchUseCases();
   }, []);
 
-  useEffect(() => {
-    async function fetchSearchTermsDb() {
-      const response = await fetch(`${apiURL()}/searches/`);
-      const searchTermsResponseDb = await response.json();
-      setSearchTermsDb(searchTermsResponseDb);
-    }
-
-    if (searchTermIdParam !== undefined) {
-      fetchSearchTermsDb();
-    }
-  }, [searchTermIdParam]);
-
-  const handleSearch = (event) => {
-    setSearchTerms(event.target.value);
-  };
-
-  const filterHandlerPricing = (event) => {
-    if (event.target.checked) {
-      setFilteredPricingPreview([
-        ...filteredPricingPreview,
-        event.target.value,
-      ]);
-
-      const newItems = pricingOptionsChecked.map((item) => {
-        if (item.title === event.target.value) {
-          return { ...item, checked: true };
-        }
-        return item;
-      });
-      setPricingOptionsChecked(newItems);
-    } else {
-      setFilteredPricingPreview(
-        filteredPricingPreview.filter(
-          (filterTopic) => filterTopic !== event.target.value,
-        ),
-      );
-      const newItems = pricingOptionsChecked.map((item) => {
-        if (item.title === event.target.value) {
-          return { ...item, checked: false };
-        }
-        return item;
-      });
-      setPricingOptionsChecked(newItems);
-    }
-  };
-
-  const filterHandlerDetails = (event) => {
-    if (event.target.checked) {
-      setFilteredDetailsPreview([
-        ...filteredDetailsPreview,
-        event.target.value,
-      ]);
-      const newItems = detailsOptionsChecked.map((item) => {
-        if (item.title === event.target.value) {
-          return { ...item, checked: true };
-        }
-        return item;
-      });
-      setDetailsOptionsChecked(newItems);
-    } else {
-      setFilteredDetailsPreview(
-        filteredDetailsPreview.filter(
-          (filterTopic) => filterTopic !== event.target.value,
-        ),
-      );
-      const newItems = detailsOptionsChecked.map((item) => {
-        if (item.title === event.target.value) {
-          return { ...item, checked: false };
-        }
-        return item;
-      });
-      setDetailsOptionsChecked(newItems);
-    }
-  };
-
-  const submitHandler = (event) => {
-    event.preventDefault();
-    setFiltersSubmitted(true);
-    setFilteredPricing(filteredPricingPreview);
-    setFilteredDetails(filteredDetailsPreview);
-  };
-
-  const clearFiltersHandler = (event) => {
-    const newItemsDetails = detailsOptionsChecked.map((item) => {
-      return { ...item, checked: false };
+  const updateUrlFromFilters = (filters) => {
+    const parts = [];
+    Object.entries(filters).forEach(([key, values]) => {
+      if (values.length > 0) {
+        parts.push(`${key}/${values.join(',')}`);
+      }
     });
-    setDetailsOptionsChecked(newItemsDetails);
+    navigate(`/deals/${parts.join('/')}`, { replace: true });
+  };
 
-    const newItemsPricing = pricingOptionsChecked.map((item) => {
-      return { ...item, checked: false };
-    });
-    setPricingOptionsChecked(newItemsPricing);
-    setFilteredDetails([]);
+  const filterHandler = (type, id) => {
+    const filters = parseFiltersFromPath();
+    const currentValues = filters[type] || [];
+
+    const newValues = currentValues.includes(String(id))
+      ? currentValues.filter((v) => v !== String(id))
+      : [...currentValues, id];
+
+    if (newValues.length > 0) {
+      filters[type] = newValues;
+    } else {
+      delete filters[type];
+    }
+
+    updateUrlFromFilters(filters);
+  };
+  // const filterHandler = (type, id) => {
+  //   const params = new URLSearchParams(location.search);
+  //   const existing = params.get(type)?.split(',') || [];
+
+  //   const newValues = existing.includes(String(id))
+  //     ? existing.filter((v) => v !== String(id))
+  //     : [...existing, id];
+
+  //   if (newValues.length > 0) {
+  //     params.set(type, newValues.join(','));
+  //   } else {
+  //     params.delete(type);
+  //   }
+
+  //   navigate(`/deals?${params.toString()}`, { replace: true });
+  // };
+
+  // const filterHandler = (type, id) => {
+  //   let currentValues;
+  //   let setter;
+
+  //   switch (type) {
+  //     case 'categories':
+  //       currentValues = filteredCategories;
+  //       setter = setFilteredCategories;
+  //       break;
+  //     case 'tags':
+  //       currentValues = filteredTags;
+  //       setter = setFilteredTags;
+  //       break;
+  //     case 'highlights':
+  //       currentValues = filteredHighlights;
+  //       setter = setFilteredHighlights;
+  //       break;
+  //     case 'userTypes':
+  //       currentValues = filteredUserTypes;
+  //       setter = setFilteredUserTypes;
+  //       break;
+  //     case 'occasions':
+  //       currentValues = filteredOccasions;
+  //       setter = setFilteredOccasions;
+  //       break;
+  //     case 'useCases':
+  //       currentValues = filteredUseCases;
+  //       setter = setFilteredUseCases;
+  //       break;
+  //     case 'industries':
+  //       currentValues = filteredIndustries;
+  //       setter = setFilteredIndustries;
+  //       break;
+  //     case 'pricing':
+  //       currentValues = filteredPricing;
+  //       setter = setFilteredPricing;
+  //       break;
+  //     case 'platforms':
+  //       currentValues = filteredPlatforms;
+  //       setter = setFilteredPlatforms;
+  //       break;
+  //     case 'socials':
+  //       currentValues = filteredSocials;
+  //       setter = setFilteredSocials;
+  //       break;
+  //     case 'other':
+  //       currentValues = filteredOther;
+  //       setter = setFilteredOther;
+  //       break;
+  //     case 'search':
+  //       currentValues = filteredSearch;
+  //       setter = setFilteredSearch;
+  //       break;
+  //     default:
+  //       return;
+  //   }
+
+  //   const newValues = currentValues.includes(id)
+  //     ? currentValues.filter((v) => v !== id)
+  //     : [...currentValues, id];
+
+  //   setter(newValues);
+
+  //   // Prepare all filters in an object
+  //   const allFilters = {
+  //     categories: type === 'categories' ? newValues : filteredCategories,
+  //     tags: type === 'tags' ? newValues : filteredTags,
+  //     highlights: type === 'highlights' ? newValues : filteredHighlights,
+  //     userTypes: type === 'userTypes' ? newValues : filteredUserTypes,
+  //     occasions:
+  //       type === 'occasions' ? newValues : filteredOccasions,
+  //     useCases: type === 'useCases' ? newValues : filteredUseCases,
+  //     industries: type === 'industries' ? newValues : filteredIndustries,
+  //     pricing: type === 'pricing' ? newValues : filteredPricing,
+  //     platforms: type === 'platforms' ? newValues : filteredPlatforms,
+  //     socials: type === 'socials' ? newValues : filteredSocials,
+  //     other: type === 'other' ? newValues : filteredOther,
+  //     search: type === 'search' ? newValues : filteredSearch,
+  //   };
+
+  //   const params = new URLSearchParams();
+
+  //   // Only add non-empty arrays to the URL
+  //   Object.entries(allFilters).forEach(([key, value]) => {
+  //     if (value.length > 0) {
+  //       params.set(key, value.join(','));
+  //     }
+  //   });
+
+  //   navigate(`/deals?${params.toString()}`, { replace: true });
+  // };
+
+  const clearFiltersHandler = () => {
+    // Reset all filter states
+    setFilteredCategories([]);
+    setFilteredTags([]);
+    setFilteredHighlights([]);
+    setFilteredUseCases([]);
     setFilteredPricing([]);
+    setFilteredPlatforms([]);
+    setFilteredSocials([]);
+    setFilteredOther([]);
+    setFilteredSearch([]);
+
+    // Reset the URL (remove all query params)
+    navigate('/', { replace: true });
+
+    // ✅ Optional: also reset pagination/deals if needed
+    // setPage(0);
+    // setDeals({ data: [], lastItem: null, hasMore: true });
   };
 
-  const dropdownList = resultsHome.map((app) => (
-    <Link key={app.id} to={`/deals/${app.id}`}>
-      <li>{app.title}</li>
-    </Link>
-  ));
+  const filterHandlerAllCategories = () => {
+    setFilteredCategories([]);
+
+    // remove `/categories/...` from the pathname
+    const newPath = location.pathname.replace(/\/categories\/[^/]+/, '');
+
+    // keep query params if any
+    const params = new URLSearchParams(location.search);
+    const search = params.toString();
+
+    navigate(search ? `${newPath}?${search}` : newPath, { replace: true });
+  };
+
+  const filterHandlerAllTags = () => {
+    setFilteredTags([]);
+
+    const newPath = location.pathname.replace(/\/tags\/[^/]+/, '');
+
+    // keep query params if any
+    const params = new URLSearchParams(location.search);
+    const search = params.toString();
+
+    navigate(search ? `${newPath}?${search}` : newPath, { replace: true });
+  };
+
+  const filterHandlerAllSearches = () => {
+    setFilteredSearch([]);
+
+    const newPath = location.pathname.replace(/\/search\/[^/]+/, '');
+
+    // keep query params if any
+    const params = new URLSearchParams(location.search);
+    const search = params.toString();
+
+    navigate(search ? `${newPath}?${search}` : newPath, { replace: true });
+  };
 
   const categoriesList = categories.map((category) => {
-    if (categoryIdParam) {
-      return (
-        <Link to={`/deals/category/${category.id}`}>
-          <Button
-            primary={
-              category.id.toString() === categoryIdParam.toString() && true
-            }
-            secondary={category.id !== categoryIdParam && true}
-            label={category.title}
-          />
-        </Link>
-      );
-    }
     return (
-      <Link to={`/deals/category/${category.id}`}>
-        <Button secondary label={category.title} />
-      </Link>
+      <Button
+        onClick={() => filterHandler('categories', category.slug)}
+        primary={filteredCategories.includes(String(category.slug))}
+        secondary={!filteredCategories.includes(String(category.slug))}
+        label={category.title}
+      />
     );
   });
 
-  const appsList = appTitles.map((topic) => {
-    if (appIdParam) {
-      return (
-        <Link to={`/deals/app/${topic.id}`}>
-          <Button
-            primary={topic.id.toString() === appIdParam.toString() && true}
-            secondary={topic.id !== appIdParam && true}
-            label={topic.title}
-          />
-        </Link>
-      );
-    }
+  const tagsList = tags.slice(0, 20).map((tag) => {
     return (
-      <Link to={`/deals/app/${topic.id}`}>
-        <Button secondary label={topic.title} />
-      </Link>
+      <Button
+        onClick={() => filterHandler('tags', tag.slug)}
+        primary={filteredTags.includes(String(tag.slug))}
+        secondary={!filteredTags.includes(String(tag.slug))}
+        label={capitalize(tag.title)}
+      />
     );
   });
 
-  // replace with function
+  // useEffect(() => {
+  //   async function fetchTrendingSearch() {
+  //     const response = await fetch(`${apiURL()}/analytics?search=true`);
+  //     const dataSearchAnalytics = await response.json();
+
+  //     const result = dataSearchAnalytics
+  //       .sort((a, b) => {
+  //         return b.activeUsers - a.activeUsers;
+  //       })
+  //       .slice(0, 20);
+  //     setSearchTrending(result);
+  //   }
+
+  //   fetchTrendingSearch();
+  // }, []);
+
+  // const searchList = searchTrending.map((searchItem) => {
+  //   return (
+  //     <Button
+  //       onClick={() => filterHandler('search', searchItem.searchId)}
+  //       primary={filteredTags.includes(String(searchItem.searchId))}
+  //       secondary={!filteredTags.includes(String(searchItem.searchId))}
+  //       label={capitalize(searchItem.searchId)}
+  //     />
+  //   );
+  // });
 
   useEffect(() => {
     let column;
     let direction;
-    if (sortOrder === 'Trending') {
-      column = 'active_users_with_codes';
-      direction = 'desc';
-      setOrderBy({ column, direction });
-    } else if (sortOrder === 'A-Z') {
+    if (sortOrder === 'A-Z') {
       column = 'title';
       direction = 'asc';
-      setOrderBy({ column, direction });
     } else if (sortOrder === 'Z-A') {
       column = 'title';
       direction = 'desc';
-      setOrderBy({ column, direction });
-    } else if (sortOrder === 'Recent') {
+    } else if (sortOrder === 'Price (low to high)') {
+      column = 'price';
+      direction = 'asc';
+    } else if (sortOrder === 'Price (high to low)') {
+      column = 'price';
+      direction = 'desc';
+    } else if (sortOrder === 'Highest rated') {
+      column = 'rating';
+      direction = 'desc';
+    } else if (sortOrder === 'Most reviews') {
+      column = 'reviews';
+      direction = 'desc';
+    } else if (sortOrder === 'Highest discount') {
+      column = 'discount_percentage';
+      direction = 'desc';
+    } else if (sortOrder === 'Most bookmarked') {
+      column = 'mostBookmarked';
+      direction = 'desc';
+    } else {
       column = 'id';
       direction = 'desc';
-      setOrderBy({ column, direction });
     }
+
+    setOrderBy({ column, direction });
   }, [sortOrder]);
 
-  let pageTitle;
-  let metaContent;
-  let metaDescription;
-  if (topicIdParam) {
-    metaContent = topics
-      .filter((topic) => topic.id === parseInt(topicIdParam, 10))
-      .map((item) => item.title);
-    pageTitle = `${metaContent} - app deals`;
-    metaDescription = `${metaContent} best app deals, referral codes, coupons, discounts`;
-  } else if (categoryIdParam) {
-    metaContent = categories
-      .filter((category) => category.id === parseInt(categoryIdParam, 10))
-      .map((item) => item.title);
-    pageTitle = `${metaContent} - app deals`;
-    metaDescription = `${metaContent} best app deals, referral codes, coupons, discounts`;
-  } else if (appIdParam) {
-    metaContent = appTitles
-      .filter((category) => category.id === parseInt(appIdParam, 10))
-      .map((item) => item.title);
-    metaDescription = appTitles
-      .filter((category) => category.id === parseInt(appIdParam, 10))
-      .map((item) =>
-        item.meta_description
-          ? item.meta_description
-          : `${item.title} app deals, referral codes, coupons, discounts`,
-      );
-    pageTitle = `${metaContent} app deals`;
-  } else if (searchTermIdParam) {
-    pageTitle = `${searchTermsDb
-      .filter((searchTerm) => searchTerm.id === parseInt(searchTermIdParam, 10))
-      .map((item) => item.title)} - Top App Deals`;
-    metaDescription = 'Find best app deals and referral codes';
-  } else if (searchParam) {
-    pageTitle = `${capitalize(searchParam)} App Deals`;
-    metaDescription = `Find best ${searchParam} app deals and referral codes`;
-  } else {
-    pageTitle = 'Top App Deals - best app deals';
-    metaDescription = 'Find best app deals and referral codes';
-  }
+  const sortOptions = [
+    'Recent',
+    'Highest rated',
+    'Price (low to high)',
+    'Price (high to low)',
+    'Most reviews',
+    'Highest discount',
+    'Most bookmarked',
+    'A-Z',
+    'Z-A',
+  ];
 
-  const pricingList = pricingOptionsChecked.map((item) => (
-    <li key={item}>
+  const pricingList = PRICING_OPTIONS.map((item) => (
+    <li key={item.key}>
       <input
-        checked={item.checked}
         type="checkbox"
-        value={item.title}
-        onChange={filterHandlerPricing}
+        value={item.key} // send key instead of label
+        checked={filteredPricing.includes(item.key)} // ✅ bind state
+        onChange={() => filterHandler('pricing', item.key)}
       />{' '}
-      {item.title}
+      {item.label} {/* show human-friendly label */}
     </li>
   ));
 
-  const detailsList = detailsOptionsChecked.map((item) => (
-    <li key={item}>
+  const platformsList = PLATFORMS_OPTIONS.map((item) => (
+    <li key={item.key}>
       <input
-        checked={item.checked}
         type="checkbox"
-        value={item.title}
-        onChange={filterHandlerDetails}
+        value={item.key} // send key instead of label
+        checked={filteredPlatforms.includes(item.key)} // ✅ bind state
+        onChange={() => filterHandler('platforms', item.key)}
       />{' '}
-      {item.title}
+      {item.label} {/* show human-friendly label */}
     </li>
   ));
+
+  const socialsList = SOCIALS_OPTIONS.map((item) => (
+    <li key={item.key}>
+      <input
+        type="checkbox"
+        value={item.key} // send key instead of label
+        checked={filteredSocials.includes(item.key)} // ✅ bind state
+        onChange={() => filterHandler('socials', item.key)}
+      />{' '}
+      {item.label} {/* show human-friendly label */}
+    </li>
+  ));
+
+  const otherList = OTHER_OPTIONS.map((item) => (
+    <li key={item.key}>
+      <input
+        type="checkbox"
+        value={item.key} // send key instead of label
+        checked={filteredOther.includes(item.key)} // ✅ bind state
+        onChange={() => filterHandler('other', item.key)}
+      />{' '}
+      {item.label} {/* show human-friendly label */}
+    </li>
+  ));
+
   const fetchFavorites = useCallback(async () => {
     const url = `${apiURL()}/favorites`;
     const response = await fetch(url, {
@@ -871,7 +761,7 @@ export const Deals = () => {
     fetchFavorites();
   }, [fetchFavorites]);
 
-  const addFavorite = async (appId) => {
+  const addFavorite = async (dealId) => {
     const response = await fetch(`${apiURL()}/favorites`, {
       method: 'POST',
       headers: {
@@ -879,7 +769,7 @@ export const Deals = () => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        deal_id: appId,
+        deal_id: dealId,
       }),
     });
     if (response.ok) {
@@ -904,136 +794,280 @@ export const Deals = () => {
     deleteFavorites();
   };
 
-  const findAppTitleByAppIdParam = (param) => {
-    const appTitle = appTitles
-      .filter((category) => category.id === parseInt(param, 10))
-      .map((item) => item.title);
-    return appTitle;
-  };
+  const tabsGroup = tabs.map((tab) => {
+    return (
+      <Button
+        tertiary={activeTab === tab}
+        secondary={activeTab !== tab}
+        label={tab}
+        className="tab"
+        onClick={() => {
+          setActiveTab(tab);
+        }}
+      />
+    );
+  });
 
-  const copyToClipboard = (item) => {
-    navigator.clipboard.writeText(item);
-    setOpenToast(true);
-    setAnimation('open-animation');
+  const hasActiveFilters =
+    filteredCategories.length > 0 ||
+    filteredTags.length > 0 ||
+    filteredHighlights.length > 0 ||
+    filteredUseCases.length > 0 ||
+    filteredPricing.length > 0 ||
+    filteredPlatforms.length > 0 ||
+    filteredSocials.length > 0 ||
+    filteredOther.length > 0 ||
+    filteredSearch.length > 0;
 
-    setTimeout(() => {
-      setAnimation('close-animation');
-    }, 2000);
-    setTimeout(() => {
-      setOpenToast(false);
-    }, 2500);
-  };
+  const filterConfig = [
+    {
+      key: 'categories',
+      label: 'Categories',
+      values: filteredCategories,
+      setter: setFilteredCategories,
+      options: categories,
+    },
+
+    {
+      key: 'tags',
+      label: 'Tags',
+      values: filteredTags,
+      setter: setFilteredTags,
+      options: tags,
+    },
+    {
+      key: 'highlights',
+      label: 'Highlights',
+      values: filteredHighlights,
+      setter: setFilteredHighlights,
+      options: highlights,
+    },
+
+    {
+      key: 'useCases',
+      label: 'Use Cases',
+      values: filteredUseCases,
+      setter: setFilteredUseCases,
+      options: useCases,
+    },
+
+    {
+      key: 'pricing',
+      label: 'Pricing',
+      values: filteredPricing,
+      setter: setFilteredPricing,
+      options: PRICING_OPTIONS,
+    },
+    {
+      key: 'platforms',
+      label: 'Platforms',
+      values: filteredPlatforms,
+      setter: setFilteredPlatforms,
+      options: platforms,
+    },
+    {
+      key: 'socials',
+      label: 'Socials',
+      values: filteredSocials,
+      setter: setFilteredSocials,
+      options: SOCIALS_OPTIONS,
+    },
+    {
+      key: 'other',
+      label: 'Other',
+      values: filteredOther,
+      setter: setFilteredOther,
+      options: OTHER_OPTIONS,
+    },
+    {
+      key: 'search',
+      label: 'Search',
+      values: filteredSearch,
+      setter: setFilteredSearch,
+      options: [],
+    },
+  ];
+
+  const { pageMetaTitle, pageMetaDescription, pageHeaderTitle } = getPageMeta({
+    filterConfig,
+  });
 
   return (
     <main>
       <Helmet>
-        <title>{pageTitle}</title>
-        <meta name="description" content={metaDescription} />
+        <title>{pageMetaTitle}</title>
+        <meta name="description" content={pageMetaDescription} />
       </Helmet>
       {/* <div className="hero"></div> */}
-      <div className="hero apps">
-        <h1 className="hero-header">
-          {categoryIdParam || topicIdParam || appIdParam || searchParam
-            ? `${pageTitle}`
-            : searchTermIdParam
-            ? `${searchTermsDb
-                .filter(
-                  (searchTerm) =>
-                    searchTerm.id === parseInt(searchTermIdParam, 10),
-                )
-                .map((item) => item.title)}`
-            : 'Browse best app deals'}
-        </h1>
-        {/* <form className="home">
-          <label>
-            <FontAwesomeIcon className="search-icon" icon={faSearch} />
-            <input
-              type="text"
-              className="input-search-home"
-              onChange={handleSearch}
-              placeholder="Search best deals..."
-            />
-          </label>
-        </form> */}
-        {/* {searchTerms ? (
-          <div className="dropdown-search">
-            <ul>
-              {resultsHome.length > 0 ? (
-                dropdownList
-              ) : (
-                <span className="search-no-apps">No deals found :(</span>
-              )}
-            </ul>
-          </div>
-        ) : (
-          ''
-        )} */}
+      <div className="hero deals">
+        <h1 className="hero-header">{pageHeaderTitle}</h1>
       </div>
-      <section className="container-topics-desktop">
-        <Link to="/">
+      <div className="tabs-group">{tabsGroup}</div>
+      {activeTab === 'Categories' && (
+        <section className="container-topics-desktop">
           <Button
-            primary={!categoryIdParam}
-            secondary={categoryIdParam}
+            primary={!filteredCategories.length > 0}
+            secondary={filteredCategories.length > 0}
             label="All categories"
+            onClick={filterHandlerAllCategories}
           />
-        </Link>
-        {categoriesList}
-      </section>
+          {categoriesList}
+        </section>
+      )}
+      {activeTab === 'Tags' && (
+        <section className="container-topics-desktop">
+          <Button
+            primary={!filteredTags.length > 0}
+            secondary={filteredTags.length > 0}
+            label="All tags"
+            onClick={filterHandlerAllTags}
+          />
+          {tagsList}
+          <Link to="/tags">
+            <Button tertiary label="See all tags..." />
+          </Link>
+        </section>
+      )}
+
+      {/* {activeTab === 'Searches' && (
+        <section className="container-topics-desktop">
+          <Link to="/">
+            <Button
+              primary={!filteredSearch.length > 0}
+              secondary={filteredSearch.length > 0}
+              label="All searches"
+              onClick={filterHandlerAllSearches}
+            />
+          </Link>
+
+          {searchList}
+        </section>
+      )} */}
+      {hasActiveFilters && (
+        <section className="container-active-filters">
+          {/* Active filter chips */}
+          {filterConfig.map(
+            (filter) =>
+              filter.values.length > 0 && (
+                <div key={filter.key} className="active-filter-item">
+                  <span className="font-semibold">{filter.label}:</span>
+                  {filter.values.map((item) => {
+                    // find the matching option for display
+                    const option = filter.options.find(
+                      (opt) => String(opt.key ?? opt.slug) === String(item),
+                    );
+                    const displayLabel = option?.title || option?.label || item;
+
+                    return (
+                      <Button
+                        key={item}
+                        backgroundColor="#eee"
+                        type="button"
+                        onClick={() => filterHandler(filter.key, item)}
+                        secondary
+                        label={capitalize(displayLabel)}
+                        icon={<X size={18} />}
+                      />
+                    );
+                  })}
+                </div>
+              ),
+          )}
+
+          <Button
+            backgroundColor="#FE3D32"
+            type="button"
+            onClick={clearFiltersHandler}
+            primary
+            label="Clear all filters"
+          />
+        </section>
+      )}
       <section className="container-filters">
-        <Button
+        {/* <Button
           secondary
-          className="button-topics special-padding"
-          onClick={(event) => setShowTopicsContainer(!showTopicsContainer)}
+          className="button-topics"
+          onClick={(event) => {
+            setShowSearchContainer(!showSearchContainer);
+            setShowCategoriesContainer(false);
+            setShowTagsContainer(false);
+          }}
           backgroundColor="#ffe5d9"
-          label="Categories"
-        />
+          label="Searches"
+        /> */}
         <DropDownView
-          // label="Sort"
           selectedOptionValue={sortOrder}
           className="no-line-height"
           options={sortOptions}
-          // selectedOptionValue - can be removed
-          // selectedOptionValue={
-          //   pathname === '/' && orderByTrending
-          //     ? 'Trending'
-          //     : pathname !== '/'
-          //     ? 'Recent'
-          //     : undefined
-          // }
           onSelect={(option) => setSortOrder(option)}
           showFilterIcon={false}
         />
 
-        {/* <Button
+        <Button
           secondary
           onClick={(event) => setShowFiltersContainer(!showFiltersContainer)}
           backgroundColor="#ffe5d9"
           label="Filters"
-          icon={<FontAwesomeIcon className="filter-icon" icon={faFilter} />}
-        /> */}
+          icon={<ListFilter size={18} />}
+        />
         <Button
-          className="special-padding"
+          secondary
+          className="button-topics"
+          onClick={(event) => {
+            setShowCategoriesContainer(!showCategoriesContainer);
+            setShowTagsContainer(false);
+            setShowSearchContainer(false);
+          }}
+          backgroundColor="#ffe5d9"
+          label="Categories"
+        />
+        <Button
+          secondary
+          className="button-topics"
+          onClick={(event) => {
+            setShowTagsContainer(!showTagsContainer);
+            setShowCategoriesContainer(false);
+            setShowSearchContainer(false);
+          }}
+          backgroundColor="#ffe5d9"
+          label="Tags"
+        />
+        {/* <Button
           secondary
           onClick={() => setListView(!listView)}
           backgroundColor="#ffe5d9"
         >
           <div className="filter-grid">
-            <FontAwesomeIcon icon={faGrip} />
+            <FontAwesomeIcon size="lg" icon={faGrip} />
             <FontAwesomeIcon icon={faList} />
           </div>
-        </Button>
+        </Button> */}
       </section>
       <section
-        className={`container-topics-mobile ${showTopicsContainer && 'show'}`}
+        className={`container-topics-mobile ${
+          showCategoriesContainer && 'show'
+        }`}
       >
-        <Link to="/">
-          <Button
-            primary={!categoryIdParam}
-            secondary={categoryIdParam}
-            label="All categories"
-          />
-        </Link>
+        <Button
+          primary={!filteredCategories.length > 0}
+          secondary={filteredCategories.length > 0}
+          label="All categories"
+          onClick={filterHandlerAllCategories}
+        />
+
         {categoriesList}
+      </section>
+      <section
+        className={`container-topics-mobile ${showTagsContainer && 'show'}`}
+      >
+        <Button
+          primary={!filteredTags.length > 0}
+          secondary={filteredTags.length > 0}
+          label="All tags"
+          onClick={filterHandlerAllTags}
+        />
+
+        {tagsList}
       </section>
       <section
         className={`container-details-section ${
@@ -1041,83 +1075,107 @@ export const Deals = () => {
         }`}
       >
         <div className="container-details filters">
-          <form onSubmit={submitHandler}>
-            <div className="container-form">
-              <div>
-                <h3>Pricing</h3>
-                <ul>{pricingList}</ul>
-              </div>
-              <div>
-                <h3>Details</h3>
-                <ul>{detailsList}</ul>
-              </div>
-            </div>
-            <div className="container-buttons">
-              <Button type="submit" primary label="Apply filters" />
-              <Button
-                type="button"
-                onClick={clearFiltersHandler}
-                secondary
-                label="Clear"
+          <div className="container-form">
+            <div className="selector-group">
+              <h3>Platforms</h3>
+              <MultiSelectDropdown
+                options={platforms}
+                selected={filteredPlatforms}
+                onChange={filterHandler}
+                placeholder="Select platforms"
+                valueKey="slug"
+                labelKey="title"
+                title="platforms"
               />
             </div>
-          </form>
+            <div className="selector-group">
+              <h3>Highlights</h3>
+              <MultiSelectDropdown
+                options={highlights}
+                selected={filteredHighlights}
+                onChange={filterHandler}
+                placeholder="Select highlights"
+                valueKey="slug"
+                labelKey="title"
+                title="highlights"
+              />
+            </div>
+            <div className="selector-group">
+              <h3>Use cases</h3>
+              <MultiSelectDropdown
+                options={useCases}
+                selected={filteredUseCases}
+                onChange={filterHandler}
+                placeholder="Select use cases"
+                valueKey="slug"
+                labelKey="title"
+                title="useCases"
+              />
+            </div>
+
+            {/* <div>
+              <h3>Pricing</h3>
+              <ul className="filter-list">{pricingList}</ul>
+            </div>
+            <div>
+              <h3>Platforms</h3>
+              <ul className="filter-list">{platformsList}</ul>
+            </div>
+            <div>
+              <h3>Socials</h3>
+              <ul className="filter-list">{socialsList}</ul>
+            </div>
+            <div>
+              <h3>Other</h3>
+              <ul className="filter-list">{otherList}</ul>
+            </div> */}
+          </div>
         </div>
+        <Button
+          secondary
+          type="button"
+          onClick={() => setShowFiltersContainer(!showFiltersContainer)}
+          className="btn-filters"
+        >
+          X
+        </Button>
       </section>
-      {loadingFirstFetch ? (
-        <Loading />
-      ) : apps.data ? (
+      {deals.data ? (
         <section className="container-scroll">
           <InfiniteScroll
-            dataLength={apps.data.length}
+            dataLength={deals.data.length}
             next={fetchApps}
-            hasMore={apps.hasMore} // Replace with a condition based on your data source
+            hasMore={deals.hasMore} // Replace with a condition based on your data source
             loader={<p>Loading...</p>}
             endMessage={<p>No more data to load.</p>}
             className={`container-cards ${listView ? 'list' : 'grid'}`}
           >
-            {apps.data.map((app) => {
+            {deals.data.map((deal) => {
               return (
                 <Card
                   listCard={listView}
-                  id={app.id}
-                  title={
-                    pathname.includes('/codes') ? app.dealTitle : app.title
-                  }
-                  description={
-                    app?.description_short || removeMarkdown(app?.description)
-                  }
-                  referralCode={pathname.includes('/codes') ? app.title : null}
-                  referralCodeOnClick={
-                    pathname.includes('/codes')
-                      ? () => copyToClipboard(app.title)
-                      : null
-                  }
-                  url={app.url}
-                  cardUrl={
-                    pathname.includes('/codes')
-                      ? `/codes/${app.id}`
-                      : `/deals/${app.slug}`
-                  }
-                  urlImage={
-                    app.iconUrl === null
-                      ? `http://res.cloudinary.com/dgarvanzw/image/upload/w_${
-                          listView ? '500' : '700'
-                        },q_auto,f_auto/deals/deal.svg`
-                      : app.iconUrl
-                  }
-                  urlImageIcon={app.iconUrl !== null}
-                  topic={app.topicTitle}
-                  topicId={app.topic_id}
-                  appTitle={app.appTitle}
-                  appId={app.app_id}
-                  isFavorite={favorites.some((x) => x.id === app.id)}
-                  addFavorite={(event) => addFavorite(app.id)}
-                  deleteBookmark={() => handleDeleteBookmarks(app.id)}
+                  id={deal.id}
+                  title={deal.title}
+                  description={deal?.description}
+                  url={deal.url}
+                  urlImage={deal.url_image}
+                  topic={deal.categoryTitle}
+                  topicId={deal.categorySlug}
+                  price={deal.price}
+                  currency={deal.currency}
+                  urlAffiliate={deal.url_affiliate}
+                  isFavorite={favorites.some((x) => x.id === deal.id)}
+                  addFavorite={(event) => addFavorite(deal.id)}
+                  deleteBookmark={() => handleDeleteBookmarks(deal.id)}
                   bookmarkOnClick={() => {
                     setOpenModal(true);
                     setModalTitle('Sign up to add bookmarks');
                   }}
+                  cardUrl={`/deals/${deal.slug}`}
+                  rating={deal.rating}
+                  reviews={deal.reviews}
+                  discount={deal.discount_percentage}
+                  isoCode={deal.countryIsoCode}
                 />
               );
             })}
@@ -1126,9 +1184,6 @@ export const Deals = () => {
       ) : (
         <Loading />
       )}
-      <Toast open={openToast} overlayClass={`toast ${animation}`}>
-        <span>Copied to clipboard!</span>
-      </Toast>
       <Modal title={modalTitle} open={openModal} toggle={toggleModal}>
         <Link to="/signup">
           <Button primary label="Create an account" />
