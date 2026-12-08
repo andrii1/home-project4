@@ -158,8 +158,21 @@ async function withTimeout(promise, ms = 15000) {
 const getDealsAll = async () => {
   try {
     const deals = knex('deals')
-      .select('deals.*', 'categories.title as categoryTitle')
-      .join('categories', 'deals.category_id', '=', 'categories.id');
+      .select(
+        'deals.*',
+        'apps.title as appTitle',
+        'apps.topic_id as topic_id',
+        'apps.description as appDescription',
+        'apps.url as appUrl',
+        'apps.apple_id as appAppleId',
+        'apps.url_image as appUrlImage',
+        'topics.title as topicTitle',
+        'topics.category_id as category_id',
+        'categories.title as categoryTitle',
+      )
+      .join('apps', 'deals.app_id', '=', 'apps.id')
+      .join('topics', 'apps.topic_id', '=', 'topics.id')
+      .join('categories', 'topics.category_id', '=', 'categories.id');
     return deals;
   } catch (error) {
     return error.message;
@@ -429,8 +442,8 @@ const createDealNode = async (token, body) => {
     // === Check for existing deals ===
 
     const existingDeal = await knex('deals')
-      .where('external_id', body.external_id)
-      .andWhere('topic_id', body.topic_id)
+      .whereRaw('LOWER(title) = ?', [body.title.toLowerCase()])
+      .orWhere('app_id', body.app_id)
       .first();
 
     if (existingDeal)
@@ -439,63 +452,76 @@ const createDealNode = async (token, body) => {
         existing: true,
         dealId: existingDeal.id,
         dealTitle: body.title,
-        dealExternalId: existingDeal.external_id,
       };
 
+    let appTitle;
+    if (body.apple_id) {
+      const existingApp = await knex('apps')
+        .whereRaw('LOWER(apple_id) = ?', [String(body.apple_id).toLowerCase()])
+        .first();
+      appTitle = existingApp.title;
+    } else {
+      const normalizedUrl = normalizeUrl(body.url);
+      const existingApp = await knex('apps')
+        .where({ url: normalizedUrl })
+        .first();
+      appTitle = existingApp.title;
+    }
+
     // === Tags ===
-    const promptTags = `Create 3-5 niche, detailed, long tail tags for this deal: "${
-      body.title
-    }"${
-      body.url ? ` with link ${body.url}` : ''
-    }. Tag should be without hashtag, multiple words allowed, and not contain 'deal'. Return tags separated by comma.`;
-    const tagsString = (
-      await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: promptTags }],
-        temperature: 0.7,
-        max_tokens: 3000,
-      })
-    ).choices[0].message.content.trim();
+    // const promptTags = `Create 3-5 niche, detailed, long tail tags for this deal: "${
+    //   body.title
+    // }"${
+    //   body.url ? ` with link ${body.url}` : ''
+    // }. Tag should be without hashtag, multiple words allowed, and not contain 'deal'. Return tags separated by comma.`;
+    // const tagsString = (
+    //   await openai.chat.completions.create({
+    //     model: 'gpt-4o-mini',
+    //     messages: [{ role: 'user', content: promptTags }],
+    //     temperature: 0.7,
+    //     max_tokens: 3000,
+    //   })
+    // ).choices[0].message.content.trim();
 
-    const tagsArray = tagsString
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-    if (body.tag) tagsArray.push(body.tag);
+    // const tagsArray = tagsString
+    //   .split(',')
+    //   .map((t) => t.trim())
+    //   .filter(Boolean);
+    // if (body.tag) tagsArray.push(body.tag);
 
-    const tagIds = await Promise.all(
-      tagsArray.map(async (tag) => {
-        const existingTag = await knex('tags')
-          .whereRaw('LOWER(title) = ?', [tag.toLowerCase()])
-          .first();
-        if (existingTag) return existingTag.id;
-        const uniqueSlug = await ensureUniqueSlug(generateSlug(tag));
-        const [tagId] = await knex('tags').insert({
-          title: tag,
-          slug: uniqueSlug,
-        });
-        return tagId;
-      }),
-    );
+    // const tagIds = await Promise.all(
+    //   tagsArray.map(async (tag) => {
+    //     const existingTag = await knex('tags')
+    //       .whereRaw('LOWER(title) = ?', [tag.toLowerCase()])
+    //       .first();
+    //     if (existingTag) return existingTag.id;
+    //     const uniqueSlug = await ensureUniqueSlug(generateSlug(tag));
+    //     const [tagId] = await knex('tags').insert({
+    //       title: tag,
+    //       slug: uniqueSlug,
+    //     });
+    //     return tagId;
+    //   }),
+    // );
 
     // === Prepare deal info ===
 
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [
-        {
-          role: 'user',
-          content: `Write a short, engaging description for deal "${
-            body.title
-          }".${
-            body.url ? ` Here is a link ${body.url} for reference` : ''
-          }. Do not include link in description.`,
-        },
-      ],
-      temperature: 0.7,
-      max_tokens: 3000,
-    });
-    const description = completion.choices[0].message.content.trim();
+    // const completion = await openai.chat.completions.create({
+    //   model: 'gpt-4o-mini',
+    //   messages: [
+    //     {
+    //       role: 'user',
+    //       content: `Write a short, engaging description for deal "${
+    //         body.title
+    //       }".${
+    //         body.url ? ` Here is a link ${body.url} for reference` : ''
+    //       }. Do not include link in description.`,
+    //     },
+    //   ],
+    //   temperature: 0.7,
+    //   max_tokens: 3000,
+    // });
+    // const description = completion.choices[0].message.content.trim();
 
     const completionMetaDescription = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
@@ -616,101 +642,73 @@ const createDealNode = async (token, body) => {
     const baseSlug = generateSlug(body.title);
     const uniqueSlug = await ensureUniqueSlugItems(baseSlug, 'deals');
 
+    const [descriptionData] = await Promise.all([
+      useChatGptForData(`
+Given deal "${body.title}" for app "${appTitle}".
+
+Return JSON with keys:
+{
+  "description_how_to_redeem": "write a short guide how to redeem this deal either in app or website"
+}
+
+Respond ONLY with valid JSON.
+  `),
+    ]);
+
     // === Insert deal ===
 
     const [dealId] = await knex('deals').insert({
-      ...body,
+      title: body.title,
       slug: uniqueSlug,
-      description_ai: description,
+      app_id: body.app_id,
+      user_id: user.id,
+      description: body.description,
       meta_description: metaDescription,
+      ...descriptionData,
     });
 
-    // const [dealId] = await knex('deals').insert({
-    //   external_id: body.external_id,
-    //   title: body.title,
-    //   slug: uniqueSlug,
-    //   price: body.price,
-    //   rating: body.rating,
-    //   reviews: body.reviews,
-    //   url: body.url,
-    //   url_affiliate: body.url_affiliate,
-    //   discount_percentage: body.discount_percentage,
-    //   category_id: body.category_id,
-    //   city_id: body.city_id,
-    //   topic_id: body.topic_id,
-    //   description_ai: description,
-    //   meta_description: metaDescription,
-    // });
-
     // === Prompt builder ===
-    const buildPrompt = (type, title, url, descriptionParam, quantity) => {
-      const examples = {
-        highlights:
-          'E.g. Durable waterproof design, multi-device compatibility',
-        useCases: 'E.g. Efficient power delivery, organized device management',
-      };
+    // const buildPrompt = (type, title, url, descriptionParam, quantity) => {
+    //   const examples = {
+    //     highlights:
+    //       'E.g. Durable waterproof design, multi-device compatibility',
+    //     useCases: 'E.g. Efficient power delivery, organized device management',
+    //   };
 
-      let base = `for this deal: \"${title}\"`;
-      if (url) base += ` with website ${url}`;
-      if (descriptionParam) base += ` and description: \"${descriptionParam}\"`;
+    //   let base = `for this deal: \"${title}\"`;
+    //   if (url) base += ` with website ${url}`;
+    //   if (descriptionParam) base += ` and description: \"${descriptionParam}\"`;
 
-      return `Create niche, detailed, long tail ${type} ${base}. ${
-        examples[type]
-      }. ${capitalize(
-        type,
-      )} should be without hashtag, can be multiple words. Maximum ${quantity} ${type}. Return ${type} separated by comma.`;
-    };
+    //   return `Create niche, detailed, long tail ${type} ${base}. ${
+    //     examples[type]
+    //   }. ${capitalize(
+    //     type,
+    //   )} should be without hashtag, can be multiple words. Maximum ${quantity} ${type}. Return ${type} separated by comma.`;
+    // };
 
-    // === Highlights, UserTypes, Occasions, UseCases, Industries ===
-    const highlightsIds = await createItems(
-      buildPrompt('highlights', body.title, body.url, description, '5'),
-      'highlights',
-    );
-    const useCasesIds = await createItems(
-      buildPrompt('useCases', body.title, body.url, description, '5'),
-      'useCases',
-    );
+    // // === Highlights, UserTypes, Occasions, UseCases, Industries ===
+    // const highlightsIds = await createItems(
+    //   buildPrompt('highlights', body.title, body.url, description, '5'),
+    //   'highlights',
+    // );
+    // const useCasesIds = await createItems(
+    //   buildPrompt('useCases', body.title, body.url, description, '5'),
+    //   'useCases',
+    // );
 
-    // === Relations ===
-    const insertRelations = async (table, key, ids) =>
-      Promise.all(
-        ids.map((id) => knex(table).insert({ deal_id: dealId, [key]: id })),
-      );
-    await insertRelations('tagsDeals', 'tag_id', tagIds);
-    await insertRelations('highlightsDeals', 'highlight_id', highlightsIds);
-    await insertRelations('useCasesDeals', 'useCase_id', useCasesIds);
+    // // === Relations ===
+    // const insertRelations = async (table, key, ids) =>
+    //   Promise.all(
+    //     ids.map((id) => knex(table).insert({ deal_id: dealId, [key]: id })),
+    //   );
+    // await insertRelations('tagsDeals', 'tag_id', tagIds);
+    // await insertRelations('highlightsDeals', 'highlight_id', highlightsIds);
+    // await insertRelations('useCasesDeals', 'useCase_id', useCasesIds);
 
     return {
       successful: true,
       dealId,
-      external_id: body.external_id,
       dealTitle: body.title,
-      url: body.url,
-    };
-  } catch (error) {
-    return error.message;
-  }
-};
-
-// edit
-const editDeal = async (token, updatedDealId, body) => {
-  try {
-    const userUid = token.split(' ')[1];
-    const user = (await knex('users').where({ uid: userUid }))[0];
-    if (!user) {
-      throw new HttpError('User not found', 401);
-    }
-
-    if (!updatedDealId) {
-      throw new HttpError('updatedDealId should be a number', 400);
-    }
-
-    await knex('deals').where({ id: updatedDealId }).update({
-      description: body.description,
-    });
-
-    return {
-      successful: true,
     };
   } catch (error) {
     return error.message;
@@ -722,6 +720,5 @@ module.exports = {
   getDealById,
   getDealsAll,
   createDeal,
-  editDeal,
   createDealNode,
 };
