@@ -39,6 +39,14 @@ import { ListFilter, X } from 'lucide-react';
 import MultiSelectDropdown from '../../components/MultiSelectDropdown/MultiSelectDropdown.component';
 
 const tabs = ['Categories', 'Tags'];
+const sortOptions = [
+  'Recent',
+  'Trending',
+  'Highest rated',
+  'Most bookmarked',
+  'A-Z',
+  'Z-A',
+];
 
 export const Deals = () => {
   const { user } = useUserContext();
@@ -308,60 +316,6 @@ export const Deals = () => {
     setPage((prev) => prev + 1);
   };
 
-  // useEffect(() => {
-  //   async function fetchAppsSearch() {
-  //     const responseApps = await fetch(`${apiURL()}/deals/`);
-
-  //     const responseAppsJson = await responseApps.json();
-
-  //     if (searchTerms) {
-  //       const filteredSearch = responseAppsJson.filter(
-  //         (item) =>
-  //           item.title.toLowerCase().includes(searchTerms.toLowerCase()) ||
-  //           item.description
-  //             .toLowerCase()
-  //             .includes(searchTerms.toLowerCase()) ||
-  //           item.categoryTitle
-  //             .toLowerCase()
-  //             .includes(searchTerms.toLowerCase()),
-  //       );
-  //       setResultsHome(filteredSearch);
-  //     }
-  //   }
-  //   fetchAppsSearch();
-  // }, [searchTerms]);
-
-  // useEffect(() => {
-  //   if (!filtersReady) return;
-
-  //   setPage(0);
-  // }, [
-  //   // ALL filters that should trigger a reset
-  //   filteredCategories,
-  //   filteredTags,
-  //   filteredHighlights,
-  //   filteredUserTypes,
-  //   filteredOccasions,
-  //   filteredUseCases,
-  //   filteredIndustries,
-  //   filteredPlatforms,
-  //   filteredSocials,
-  //   filteredOther,
-  //   filteredPricing,
-  //   filteredSearch,
-  //   filtersReady,
-
-  //   // sorting
-  //   sortOrder,
-
-  //   // URL (only if you want URL → filters sync)
-  //   location.pathname,
-  // ]);
-
-  // useEffect(() => {
-  //   setPage(0);
-  // }, [filteredDetails]);
-
   useEffect(() => {
     async function fetchCategories() {
       const response = await fetch(`${apiURL()}/categories/`);
@@ -431,114 +385,6 @@ export const Deals = () => {
 
     updateUrlFromFilters(filters);
   };
-  // const filterHandler = (type, id) => {
-  //   const params = new URLSearchParams(location.search);
-  //   const existing = params.get(type)?.split(',') || [];
-
-  //   const newValues = existing.includes(String(id))
-  //     ? existing.filter((v) => v !== String(id))
-  //     : [...existing, id];
-
-  //   if (newValues.length > 0) {
-  //     params.set(type, newValues.join(','));
-  //   } else {
-  //     params.delete(type);
-  //   }
-
-  //   navigate(`/deals?${params.toString()}`, { replace: true });
-  // };
-
-  // const filterHandler = (type, id) => {
-  //   let currentValues;
-  //   let setter;
-
-  //   switch (type) {
-  //     case 'categories':
-  //       currentValues = filteredCategories;
-  //       setter = setFilteredCategories;
-  //       break;
-  //     case 'tags':
-  //       currentValues = filteredTags;
-  //       setter = setFilteredTags;
-  //       break;
-  //     case 'highlights':
-  //       currentValues = filteredHighlights;
-  //       setter = setFilteredHighlights;
-  //       break;
-  //     case 'userTypes':
-  //       currentValues = filteredUserTypes;
-  //       setter = setFilteredUserTypes;
-  //       break;
-  //     case 'occasions':
-  //       currentValues = filteredOccasions;
-  //       setter = setFilteredOccasions;
-  //       break;
-  //     case 'useCases':
-  //       currentValues = filteredUseCases;
-  //       setter = setFilteredUseCases;
-  //       break;
-  //     case 'industries':
-  //       currentValues = filteredIndustries;
-  //       setter = setFilteredIndustries;
-  //       break;
-  //     case 'pricing':
-  //       currentValues = filteredPricing;
-  //       setter = setFilteredPricing;
-  //       break;
-  //     case 'platforms':
-  //       currentValues = filteredPlatforms;
-  //       setter = setFilteredPlatforms;
-  //       break;
-  //     case 'socials':
-  //       currentValues = filteredSocials;
-  //       setter = setFilteredSocials;
-  //       break;
-  //     case 'other':
-  //       currentValues = filteredOther;
-  //       setter = setFilteredOther;
-  //       break;
-  //     case 'search':
-  //       currentValues = filteredSearch;
-  //       setter = setFilteredSearch;
-  //       break;
-  //     default:
-  //       return;
-  //   }
-
-  //   const newValues = currentValues.includes(id)
-  //     ? currentValues.filter((v) => v !== id)
-  //     : [...currentValues, id];
-
-  //   setter(newValues);
-
-  //   // Prepare all filters in an object
-  //   const allFilters = {
-  //     categories: type === 'categories' ? newValues : filteredCategories,
-  //     tags: type === 'tags' ? newValues : filteredTags,
-  //     highlights: type === 'highlights' ? newValues : filteredHighlights,
-  //     userTypes: type === 'userTypes' ? newValues : filteredUserTypes,
-  //     occasions:
-  //       type === 'occasions' ? newValues : filteredOccasions,
-  //     useCases: type === 'useCases' ? newValues : filteredUseCases,
-  //     industries: type === 'industries' ? newValues : filteredIndustries,
-  //     pricing: type === 'pricing' ? newValues : filteredPricing,
-  //     platforms: type === 'platforms' ? newValues : filteredPlatforms,
-  //     socials: type === 'socials' ? newValues : filteredSocials,
-  //     other: type === 'other' ? newValues : filteredOther,
-  //     search: type === 'search' ? newValues : filteredSearch,
-  //   };
-
-  //   const params = new URLSearchParams();
-
-  //   // Only add non-empty arrays to the URL
-  //   Object.entries(allFilters).forEach(([key, value]) => {
-  //     if (value.length > 0) {
-  //       params.set(key, value.join(','));
-  //     }
-  //   });
-
-  //   navigate(`/deals?${params.toString()}`, { replace: true });
-  // };
 
   const clearFiltersHandler = () => {
     // Reset all filter states
@@ -655,26 +501,16 @@ export const Deals = () => {
     } else if (sortOrder === 'Z-A') {
       column = 'title';
       direction = 'desc';
-    } else if (sortOrder === 'Price (low to high)') {
-      column = 'price';
-      direction = 'asc';
-    } else if (sortOrder === 'Price (high to low)') {
-      column = 'price';
-      direction = 'desc';
     } else if (sortOrder === 'Highest rated') {
       column = 'rating';
       direction = 'desc';
-    } else if (sortOrder === 'Most reviews') {
-      column = 'reviews';
-      direction = 'desc';
-    } else if (sortOrder === 'Highest discount') {
-      column = 'discount_percentage';
-      direction = 'desc';
+      // } else if (sortOrder === 'Most reviews') {
+      //   column = 'reviews';
+      //   direction = 'desc';
     } else if (sortOrder === 'Most bookmarked') {
       column = 'mostBookmarked';
       direction = 'desc';
-    }
-    if (sortOrder === 'Trending') {
+    } else if (sortOrder === 'Trending') {
       column = 'active_users_with_codes';
       direction = 'desc';
     } else {
@@ -685,18 +521,9 @@ export const Deals = () => {
     setOrderBy({ column, direction });
   }, [sortOrder]);
 
-  const sortOptions = [
-    'Recent',
-    'Trending',
-    'Highest rated',
-    'Price (low to high)',
-    'Price (high to low)',
-    'Most reviews',
-    'Highest discount',
-    'Most bookmarked',
-    'A-Z',
-    'Z-A',
-  ];
+  console.log('sortOrder', sortOrder);
+
+  console.log('orderBy', orderBy);
 
   const pricingList = PRICING_OPTIONS.map((item) => (
     <li key={item.key}>

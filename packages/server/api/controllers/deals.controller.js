@@ -293,7 +293,6 @@ const getDealsBy = async (params) => {
           if (topics) qb.whereIn('topics.slug', topics.split(','));
           if (apps) qb.whereIn('apps.slug', apps.split(','));
           applyMappedFilter(qb, pricing, pricingFiltersMap);
-          applyMappedFilter(qb, socials, socialMediaFiltersMap);
           applyMappedFilter(qb, other, otherFiltersMap);
 
           // --- Search ---
