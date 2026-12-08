@@ -502,7 +502,7 @@ export const Deals = () => {
       column = 'title';
       direction = 'desc';
     } else if (sortOrder === 'Highest rated') {
-      column = 'rating';
+      column = 'highestRated';
       direction = 'desc';
       // } else if (sortOrder === 'Most reviews') {
       //   column = 'reviews';
