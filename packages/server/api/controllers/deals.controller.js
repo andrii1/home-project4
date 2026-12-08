@@ -394,26 +394,31 @@ const getDealById = async (slug) => {
 };
 
 // post
-// const createDeals = async (token, body) => {
-//   try {
-//     const userUid = token.split(' ')[1];
-//     const user = (await knex('users').where({ uid: userUid }))[0];
-//     if (!user) {
-//       throw new HttpError('User not found', 401);
-//     }
-//     await knex('deals').insert({
-//       title: body.title,
-//       description: body.description,
-//       topic_id: body.topic_id,
-//       user_id: user.id,
-//     });
-//     return {
-//       successful: true,
-//     };
-//   } catch (error) {
-//     return error.message;
-//   }
-// };
+const createDeal = async (token, body) => {
+  try {
+    const userUid = token.split(' ')[1];
+    const user = (await knex('users').where({ uid: userUid }))[0];
+    if (!user) {
+      throw new HttpError('User not found', 401);
+    }
+
+    const baseSlug = generateSlug(body.title);
+    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+
+    await knex('deals').insert({
+      title: body.title,
+      slug: uniqueSlug,
+      description: body.description,
+      topic_id: body.topic_id,
+      user_id: user.id,
+    });
+    return {
+      successful: true,
+    };
+  } catch (error) {
+    return error.message;
+  }
+};
 
 const createDealNode = async (token, body) => {
   try {
@@ -716,7 +721,7 @@ module.exports = {
   getDealsBy,
   getDealById,
   getDealsAll,
-  // createDeals,
+  createDeal,
   editDeal,
   createDealNode,
 };
