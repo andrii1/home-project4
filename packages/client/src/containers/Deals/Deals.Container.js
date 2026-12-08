@@ -673,6 +673,10 @@ export const Deals = () => {
     } else if (sortOrder === 'Most bookmarked') {
       column = 'mostBookmarked';
       direction = 'desc';
+    }
+    if (sortOrder === 'Trending') {
+      column = 'active_users_with_codes';
+      direction = 'desc';
     } else {
       column = 'id';
       direction = 'desc';
@@ -683,6 +687,7 @@ export const Deals = () => {
 
   const sortOptions = [
     'Recent',
+    'Trending',
     'Highest rated',
     'Price (low to high)',
     'Price (high to low)',
