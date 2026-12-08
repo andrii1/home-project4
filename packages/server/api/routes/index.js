@@ -4,7 +4,7 @@ const router = express.Router();
 
 const exampleResources = require('./exampleResources.router');
 const apps = require('./apps.router');
-const deals = require('./deals_old.router');
+const deals = require('./deals.router');
 const categories = require('./categories.router');
 const topics = require('./topics.router');
 const users = require('./users.router');

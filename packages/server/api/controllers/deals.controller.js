@@ -328,12 +328,14 @@ const getDealsBy = async (params) => {
 
     // --- Sorting ---
     const applySorting = (qb, col, dir) => {
+      console.log('SORTING:', { col, dir });
       if (col === 'highestRated') qb.orderBy('ratingsCount', dir);
       else if (col === 'mostBookmarked') qb.orderBy('favoritesCount', dir);
       else qb.orderBy(`deals.${col}`, dir);
     };
 
     const baseQuery = getModel();
+    console.log({ column, direction });
 
     // --- Data query ---
     const dataQuery = baseQuery
