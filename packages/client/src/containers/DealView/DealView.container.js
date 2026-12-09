@@ -1117,7 +1117,7 @@ export const DealView = () => {
               </div>
             </div>
             <div className="container-tags">
-              <div className="badges">
+              {/* <div className="badges">
                 <p>Topic: </p>
                 <div>
                   <Link to={`/deals/topic/${deal.topic_id}`} target="_blank">
@@ -1134,12 +1134,12 @@ export const DealView = () => {
                     />
                   </Link>
                 </div>
-              </div>
+              </div> */}
               <div className="badges">
                 <p>Category: </p>
                 <div>
                   <Link
-                    to={`/deals/category/${deal.category_id}`}
+                    to={`/deals/categories/${deal.categorySlug}`}
                     target="_blank"
                   >
                     <Button

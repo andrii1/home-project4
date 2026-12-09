@@ -379,6 +379,7 @@ const getDealById = async (slug) => {
         'topics.title as topicTitle',
         'topics.category_id as category_id',
         'categories.title as categoryTitle',
+        'categories.slug as categorySlug',
       )
       .join('apps', 'deals.app_id', '=', 'apps.id')
       .join('topics', 'apps.topic_id', '=', 'topics.id')
