@@ -734,19 +734,19 @@ export const Deals = () => {
       <div className="hero deals">
         <h1 className="hero-header">{pageHeaderTitle}</h1>
       </div>
-      <div className="tabs-group">{tabsGroup}</div>
-      {activeTab === 'Categories' && (
-        <section className="container-topics-desktop">
-          <Button
-            primary={!filteredCategories.length > 0}
-            secondary={filteredCategories.length > 0}
-            label="All categories"
-            onClick={filterHandlerAllCategories}
-          />
-          {categoriesList}
-        </section>
-      )}
-      {activeTab === 'Tags' && (
+      {/* <div className="tabs-group">{tabsGroup}</div> */}
+
+      <section className="container-topics-desktop">
+        <Button
+          primary={!filteredCategories.length > 0}
+          secondary={filteredCategories.length > 0}
+          label="All categories"
+          onClick={filterHandlerAllCategories}
+        />
+        {categoriesList}
+      </section>
+
+      {/* {activeTab === 'Tags' && (
         <section className="container-topics-desktop">
           <Button
             primary={!filteredTags.length > 0}
@@ -759,7 +759,7 @@ export const Deals = () => {
             <Button tertiary label="See all tags..." />
           </Link>
         </section>
-      )}
+      )} */}
 
       {/* {activeTab === 'Searches' && (
         <section className="container-topics-desktop">
@@ -853,7 +853,7 @@ export const Deals = () => {
           backgroundColor="#ffe5d9"
           label="Categories"
         />
-        <Button
+        {/* <Button
           secondary
           className="button-topics"
           onClick={(event) => {
@@ -863,7 +863,7 @@ export const Deals = () => {
           }}
           backgroundColor="#ffe5d9"
           label="Tags"
-        />
+        /> */}
         {/* <Button
           secondary
           onClick={() => setListView(!listView)}
@@ -889,7 +889,7 @@ export const Deals = () => {
 
         {categoriesList}
       </section>
-      <section
+      {/* <section
         className={`container-topics-mobile ${showTagsContainer && 'show'}`}
       >
         <Button
@@ -900,7 +900,7 @@ export const Deals = () => {
         />
 
         {tagsList}
-      </section>
+      </section> */}
       <section
         className={`container-details-section ${
           showFiltersContainer && 'show'
@@ -908,7 +908,7 @@ export const Deals = () => {
       >
         <div className="container-details filters">
           <div className="container-form">
-            <div className="selector-group">
+            {/* <div className="selector-group">
               <h3>Platforms</h3>
               <MultiSelectDropdown
                 options={platforms}
@@ -943,7 +943,7 @@ export const Deals = () => {
                 labelKey="title"
                 title="useCases"
               />
-            </div>
+            </div> */}
 
             {/* <div>
               <h3>Pricing</h3>

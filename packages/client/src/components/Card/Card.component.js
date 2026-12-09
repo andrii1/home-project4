@@ -95,7 +95,7 @@ export const Card = ({
   }
 
   return (
-    <div className={listCard ? 'card-list' : 'card-category'}>
+    <Link to={cardUrl} className={listCard ? 'card-list' : 'card-category'}>
       <Link to={cardUrl} className={`card-image ${listCard ? 'list' : ''}`}>
         <img
           className={`${listCard ? 'img-app-icon-list' : 'img-app-icon'} ${
@@ -154,7 +154,7 @@ export const Card = ({
             </Link>
           </div>
 
-          {user && isFavorite ? (
+          {/* {user && isFavorite ? (
             <button
               type="button"
               onClick={deleteBookmark}
@@ -181,10 +181,10 @@ export const Card = ({
             >
               <FontAwesomeIcon icon={faHeart} size="lg" />
             </button>
-          )}
+          )} */}
         </div>
       </div>
-    </div>
+    </Link>
   );
 
   //   return (
