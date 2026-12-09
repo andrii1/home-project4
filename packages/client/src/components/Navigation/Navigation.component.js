@@ -65,29 +65,6 @@ export const Navigation = () => {
   // }, [openSearchModal]);
 
   useEffect(() => {
-    // async function fetchCategories() {
-    //   const responseCategories = await fetch(`${apiURL()}/categories/`);
-    //   const responseTopics = await fetch(`${apiURL()}/topics/`);
-    //   const categoriesResponse = await responseCategories.json();
-    //   const topicsResponse = await responseTopics.json();
-    //   setTopics(topicsResponse);
-    //   const combinedArray = categoriesResponse.concat(topicsResponse);
-    //   if (searchTerms) {
-    //     const filteredSearch = combinedArray?.filter((item) =>
-    //       item.title.toLowerCase().includes(searchTerms.toLowerCase()),
-    //     );
-    //     setResultsHome(filteredSearch);
-    //   } else {
-    //     setResultsHome(categoriesResponse);
-    //   }
-    // }
-
-    async function fetchTopics() {
-      const response = await fetch(`${apiURL()}/topics/`);
-      const data = await response.json();
-      setTopics(data);
-    }
-
     async function fetchCategories() {
       const response = await fetch(`${apiURL()}/categories/`);
       const data = await response.json();
@@ -108,7 +85,7 @@ export const Navigation = () => {
 
     fetchDeals();
     fetchApps();
-    fetchTopics();
+
     fetchCategories();
   }, []);
 
@@ -135,15 +112,6 @@ export const Navigation = () => {
     return apps;
   };
 
-  const filterTopicsBySearch = (search) => {
-    if (search) {
-      return topics.filter((item) =>
-        item.title.toLowerCase().includes(searchTerms.toLowerCase()),
-      );
-    }
-    return topics;
-  };
-
   const filterCategoriesBySearch = (search) => {
     if (search) {
       return categories.filter((item) =>
@@ -155,7 +123,6 @@ export const Navigation = () => {
 
   const resultsHomeDeals = filterDealsBySearch(searchTerms);
   const resultsHomeApps = filterAppsBySearch(searchTerms);
-  const resultsHomeTopics = filterTopicsBySearch(searchTerms);
   const resultsHomeCategories = filterCategoriesBySearch(searchTerms);
 
   const handleSearch = (event) => {
@@ -189,19 +156,9 @@ export const Navigation = () => {
     </Link>
   ));
 
-  const dropDownResultsTopics = resultsHomeTopics?.map((result) => (
-    <Link
-      to={`/deals/topic/${result.id}`}
-      /* state={{ frontPageItem: relatedTopics }} */
-      onClick={() => toggleSearchModal()}
-    >
-      <li key={result.id}>{result.title}</li>
-    </Link>
-  ));
-
   const dropDownResultsCategories = resultsHomeCategories?.map((result) => (
     <Link
-      to={`/deals/category/${result.id}`}
+      to={`/deals/category/${result.slug}`}
       /* state={{ frontPageItem: relatedTopics }} */
       onClick={() => toggleSearchModal()}
     >
@@ -211,7 +168,7 @@ export const Navigation = () => {
 
   const dropDownResultsDeals = resultsHomeDeals?.map((result) => (
     <Link
-      to={`/deals/${result.id}`}
+      to={`/deals/${result.slug}`}
       /* state={{ frontPageItem: relatedTopics }} */
       onClick={() => toggleSearchModal()}
     >
@@ -556,12 +513,6 @@ export const Navigation = () => {
                 <li>No apps found :(</li>
               )}
             </ul>
-            {dropDownResultsTopics.length > 0 && (
-              <>
-                <h3>Topics</h3>
-                <ul>{dropDownResultsTopics}</ul>
-              </>
-            )}
 
             {dropDownResultsCategories.length > 0 && (
               <>

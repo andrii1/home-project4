@@ -497,6 +497,35 @@ export const DealView = () => {
   //   );
   // }
 
+  // usage
+  const priceValidUntil = getPriceValidUntil(30);
+
+  // Breadcrumb schema
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: 'https://www.topappdeals.com',
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Deals',
+        item: 'https://www.topappdeals.com/deals',
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: deal.title,
+        item: `https://www.topappdeals.com/deals/${deal.slug}`,
+      },
+    ],
+  };
+
   const handleGoBack = () => {
     navigate(-1);
   };
