@@ -1100,7 +1100,7 @@ export const DealView = () => {
               <div className="badges">
                 <p>App: </p>
                 <div>
-                  <Link to={`/apps/${deal.app_id}`} target="_blank">
+                  <Link to={`/apps/${deal.appSlug}`} target="_blank">
                     <Button
                       secondary
                       label={deal.appTitle}

@@ -58,6 +58,7 @@ export const Deals = () => {
   const [openModal, setOpenModal] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [categories, setCategories] = useState([]);
+  const [apps, setApps] = useState([]);
   const [tags, setTags] = useState([]);
   const [highlights, setHighlights] = useState([]);
   const [platforms, setPlatforms] = useState([]);
@@ -68,6 +69,7 @@ export const Deals = () => {
   const [areas, setAreas] = useState([]);
   const [cities, setCities] = useState([]);
   const [filteredCategories, setFilteredCategories] = useState([]);
+  const [filteredApps, setFilteredApps] = useState([]);
   const [filteredTags, setFilteredTags] = useState([]);
   const [filteredHighlights, setFilteredHighlights] = useState([]);
   const [filteredUseCases, setFilteredUseCases] = useState([]);
@@ -126,6 +128,7 @@ export const Deals = () => {
     const filters = parseFiltersFromPath();
 
     setFilteredCategories(filters.categories || []);
+    setFilteredApps(filters.apps || []);
     setFilteredTags(filters.tags || []);
     setFilteredHighlights(filters.highlights || []);
     setFilteredUseCases(filters.useCases || []);
@@ -151,6 +154,11 @@ export const Deals = () => {
     // Categories
     if (filteredCategories.length > 0) {
       params.append('categories', filteredCategories.join(','));
+    }
+
+    // Apps
+    if (filteredApps.length > 0) {
+      params.append('apps', filteredApps.join(','));
     }
 
     // Tags
@@ -217,6 +225,7 @@ export const Deals = () => {
     fetchData();
   }, [
     filteredCategories,
+    filteredApps,
     orderBy.column,
     orderBy.direction,
     filteredPricing,
@@ -231,7 +240,7 @@ export const Deals = () => {
     filtersReady,
   ]);
 
-  const fetchApps = async () => {
+  const fetchDeals = async () => {
     if (!filtersReady) return; // ⛔ Wait until filters loaded
     setIsLoading(true);
     setError(null);
@@ -245,6 +254,11 @@ export const Deals = () => {
     // Categories
     if (filteredCategories.length > 0) {
       params.append('categories', filteredCategories.join(','));
+    }
+
+    // Apps
+    if (filteredApps.length > 0) {
+      params.append('apps', filteredApps.join(','));
     }
 
     // Tags
@@ -283,11 +297,6 @@ export const Deals = () => {
     }
 
     // Search
-    // if (search && search.trim() !== '') {
-    //   params.append('search', search.trim());
-    // }
-
-    // Search
     if (filteredSearch.length > 0) {
       params.append('search', filteredSearch.join(','));
     }
@@ -324,6 +333,13 @@ export const Deals = () => {
       setCategories(sorted);
     }
 
+    async function fetchApps() {
+      const response = await fetch(`${apiURL()}/apps/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setApps(sorted);
+    }
+
     async function fetchTags() {
       const response = await fetch(`${apiURL()}/tags/`);
       const data = await response.json();
@@ -353,6 +369,7 @@ export const Deals = () => {
     }
 
     fetchCategories();
+    fetchApps();
     fetchTags();
     fetchHighlights();
     fetchPlatforms();
@@ -389,6 +406,7 @@ export const Deals = () => {
   const clearFiltersHandler = () => {
     // Reset all filter states
     setFilteredCategories([]);
+    setFilteredApps([]);
     setFilteredTags([]);
     setFilteredHighlights([]);
     setFilteredUseCases([]);
@@ -638,6 +656,7 @@ export const Deals = () => {
 
   const hasActiveFilters =
     filteredCategories.length > 0 ||
+    filteredApps.length > 0 ||
     filteredTags.length > 0 ||
     filteredHighlights.length > 0 ||
     filteredUseCases.length > 0 ||
@@ -654,6 +673,14 @@ export const Deals = () => {
       values: filteredCategories,
       setter: setFilteredCategories,
       options: categories,
+    },
+
+    {
+      key: 'apps',
+      label: 'Apps',
+      values: filteredApps,
+      setter: setFilteredApps,
+      options: apps,
     },
 
     {
@@ -904,6 +931,18 @@ export const Deals = () => {
       >
         <div className="container-details filters">
           <div className="container-form">
+            <div className="selector-group">
+              <h3>Apps</h3>
+              <MultiSelectDropdown
+                options={apps}
+                selected={filteredApps}
+                onChange={filterHandler}
+                placeholder="Select apps"
+                valueKey="slug"
+                labelKey="title"
+                title="apps"
+              />
+            </div>
             {/* <div className="selector-group">
               <h3>Platforms</h3>
               <MultiSelectDropdown
@@ -972,7 +1011,7 @@ export const Deals = () => {
         <section className="container-scroll">
           <InfiniteScroll
             dataLength={deals.data.length}
-            next={fetchApps}
+            next={fetchDeals}
             hasMore={deals.hasMore} // Replace with a condition based on your data source
             loader={<p>Loading...</p>}
             endMessage={<p>No more data to load.</p>}
