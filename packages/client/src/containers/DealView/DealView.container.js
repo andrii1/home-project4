@@ -582,7 +582,10 @@ export const DealView = () => {
         <meta property="og:title" content={deal.title} />
         <meta
           property="og:description"
-          content={deal.meta_description || deal.description}
+          content={
+            deal.meta_description ||
+            deal.description?.slice(0, 155).replace(/\s+\S*$/, '')
+          }
         />
         <meta property="og:image" content={deal.url_image} />
         <meta
@@ -596,7 +599,10 @@ export const DealView = () => {
         <meta name="twitter:title" content={deal.title} />
         <meta
           name="twitter:description"
-          content={deal.meta_description || deal.description}
+          content={
+            deal.meta_description ||
+            deal.description?.slice(0, 155).replace(/\s+\S*$/, '')
+          }
         />
         <meta name="twitter:image" content={deal.url_image} />
 
