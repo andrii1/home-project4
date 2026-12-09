@@ -629,9 +629,7 @@ export const DealView = () => {
             />
           </div>
           <img
-            className={
-              appAppStore?.artworkUrl512 ? 'appview-icon' : 'appview-image'
-            }
+            className={deal.appUrlImage ? 'appview-icon' : 'appview-image'}
             alt={`${deal.title}`}
             src={deal.appUrlImage || defaultImageUrl}
           />
@@ -680,23 +678,6 @@ export const DealView = () => {
                       .length
                   }
                 </button>
-              )}
-            </div>
-            <div className="container-appview-buttons">
-              {deal.appUrl && (
-                <Link to={deal.appUrl} target="_blank">
-                  <Button
-                    size="large"
-                    secondary
-                    icon={
-                      <FontAwesomeIcon
-                        icon={faArrowUpRightFromSquare}
-                        size="sm"
-                      />
-                    }
-                    label={`Visit ${deal.appTitle} website`}
-                  />
-                </Link>
               )}
             </div>
             <div>
