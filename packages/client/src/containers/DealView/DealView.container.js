@@ -569,7 +569,44 @@ export const DealView = () => {
               : `${deal?.appTitle} referral code free, ${deal?.appTitle} refer a friend, ${deal?.appTitle} app discount, ${deal?.appTitle} rewards, ${deal?.appTitle} coupon code.`
           }
         />
+        {/* Canonical URL */}
+        <link
+          rel="canonical"
+          href={`https://www.topappdeals.com/deals/${deal.slug}`}
+        />
+        {/* Robots meta for large image preview (Google Discover) */}
+        <meta name="robots" content="max-image-preview:large" />
+
+        {/* Open Graph */}
+        <meta property="og:type" content="product" />
+        <meta property="og:title" content={deal.title} />
+        <meta
+          property="og:description"
+          content={deal.meta_description || deal.description}
+        />
+        <meta property="og:image" content={deal.url_image} />
+        <meta
+          property="og:url"
+          content={`https://www.topappdeals.com/deal/${deal.slug}`}
+        />
+        <meta property="og:site_name" content="Top App Deals" />
+
+        {/* Twitter Cards */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={deal.title} />
+        <meta
+          name="twitter:description"
+          content={deal.meta_description || deal.description}
+        />
+        <meta name="twitter:image" content={deal.url_image} />
+
+        {/* Rich content */}
+
+        <script type="application/ld+json">
+          {JSON.stringify(breadcrumbSchema)}
+        </script>
       </Helmet>
+
       <main>
         <section className="container-appview">
           <div className="header">
