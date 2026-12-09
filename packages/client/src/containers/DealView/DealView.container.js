@@ -497,9 +497,6 @@ export const DealView = () => {
   //   );
   // }
 
-  // usage
-  const priceValidUntil = getPriceValidUntil(30);
-
   // Breadcrumb schema
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
