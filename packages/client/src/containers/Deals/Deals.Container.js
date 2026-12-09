@@ -521,10 +521,6 @@ export const Deals = () => {
     setOrderBy({ column, direction });
   }, [sortOrder]);
 
-  console.log('sortOrder', sortOrder);
-
-  console.log('orderBy', orderBy);
-
   const pricingList = PRICING_OPTIONS.map((item) => (
     <li key={item.key}>
       <input
