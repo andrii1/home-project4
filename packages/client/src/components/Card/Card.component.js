@@ -24,8 +24,8 @@ export const Card = ({
   description,
   referralCode,
   referralCodeOnClick,
-  topic,
-  topicId,
+  category,
+  categorySlug,
   appId,
   appTitle,
   url,
@@ -75,10 +75,10 @@ export const Card = ({
           </Link>
         </div>
         <div className="topics-bookmark--small">
-          {topic && (
+          {category && (
             <Badge
               className="storybook-badge--transparent"
-              label={topic}
+              label={category}
               size="small"
             />
           )}
@@ -149,8 +149,8 @@ export const Card = ({
             {/* <Link target="_blank" to={`/deals/app/${appId}`}>
               <Button secondary label={appTitle} size="small" />
             </Link> */}
-            <Link to={`/deals/topic/${topicId}`}>
-              <Button secondary label={topic} size="small" />
+            <Link to={`/deals/categories/${categorySlug}`}>
+              <Button secondary label={category} size="small" />
             </Link>
           </div>
 
@@ -235,8 +235,8 @@ Card.propTypes = {
   description: PropTypes.string,
   referralCode: PropTypes.string,
   referralCodeOnClick: PropTypes.func,
-  topic: PropTypes.string,
-  topicId: PropTypes.string,
+  category: PropTypes.string,
+  categorySlug: PropTypes.string,
   appTitle: PropTypes.string,
   appId: PropTypes.string,
   id: PropTypes.string,
@@ -259,8 +259,8 @@ Card.defaultProps = {
   referralCode: null,
   appTitle: null,
   appId: null,
-  topicId: null,
-  topic: null,
+  categorySlug: null,
+  category: null,
   url: null,
   cardUrl: null,
   urlImage: null,

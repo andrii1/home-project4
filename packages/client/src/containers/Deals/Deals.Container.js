@@ -991,8 +991,8 @@ export const Deals = () => {
                   description={deal?.description}
                   url={deal.url}
                   urlImage={deal.url_image}
-                  topic={deal.categoryTitle}
-                  topicId={deal.categorySlug}
+                  category={deal.categoryTitle}
+                  categorySlug={deal.categorySlug}
                   price={deal.price}
                   currency={deal.currency}
                   urlAffiliate={deal.url_affiliate}
