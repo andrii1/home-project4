@@ -272,6 +272,7 @@ const getDealsBy = async (params) => {
           'categories.slug as categorySlug',
           'topics.title as topicTitle',
           'topics.slug as topicSlug',
+          'apps.url_image as appUrlImage',
           knex.raw(`(
         SELECT COUNT(*)
         FROM favorites
@@ -377,6 +378,7 @@ const getDealById = async (slug) => {
         'apps.url_app_store as appUrlAppStore',
         'apps.url_google_play_store as appUrlGooglePlayStore',
         'apps.slug as appSlug',
+        'apps.url_image as appUrlImage',
         'topics.title as topicTitle',
         'topics.category_id as category_id',
         'categories.title as categoryTitle',

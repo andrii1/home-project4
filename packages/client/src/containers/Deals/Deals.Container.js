@@ -47,6 +47,8 @@ const sortOptions = [
   'A-Z',
   'Z-A',
 ];
+const defaultImageUrl =
+  'http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/deal.svg';
 
 export const Deals = () => {
   const { user } = useUserContext();
@@ -1025,7 +1027,7 @@ export const Deals = () => {
                   title={deal.title}
                   description={deal?.description}
                   url={deal.url}
-                  urlImage={deal.url_image}
+                  urlImage={deal.appUrlImage || defaultImageUrl}
                   category={deal.categoryTitle}
                   categorySlug={deal.categorySlug}
                   price={deal.price}

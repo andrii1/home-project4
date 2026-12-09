@@ -300,6 +300,14 @@ img.copy-referral-code.smaller-icon {
   gap: 1rem;
 }
 
+.link-with-hover {
+  text-decoration: underline;
+}
+
+.link-with-hover:hover {
+  text-decoration: none;
+}
+
 @media only screen and (min-width: 769px) {
   .container-description h2 {
     margin-bottom: 0rem;

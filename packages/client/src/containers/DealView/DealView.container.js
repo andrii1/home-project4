@@ -50,6 +50,9 @@ import { useUserContext } from '../../userContext';
 import { FormNewCode } from '../../components/FormNewCode/FormNewCode.component';
 import { getMostUsedWords } from '../../utils/getMostUsedWords';
 
+const defaultImageUrl =
+  'http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/deal.svg';
+
 export const DealView = () => {
   const { slug } = useParams();
   const [openModal, setOpenModal] = useState(false);
@@ -139,21 +142,6 @@ export const DealView = () => {
 
     fetchData();
   }, [slug]);
-
-  useEffect(() => {
-    async function fetchAppAppStore(appleId) {
-      setLoading(true);
-      try {
-        const response = await fetch(`${apiURL()}/appsAppStore/${appleId}`);
-        const example = await response.json();
-        setAppAppStore(example.results[0]);
-      } catch (e) {
-        setError({ message: e.message || 'Failed to fetch data' });
-      }
-      setLoading(false);
-    }
-    deal.appAppleId && fetchAppAppStore(deal.appAppleId);
-  }, [deal.appAppleId]);
 
   useEffect(() => {
     async function fetchSimilarApps() {
@@ -584,7 +572,10 @@ export const DealView = () => {
             deal.description?.slice(0, 155).replace(/\s+\S*$/, '')
           }
         />
-        <meta property="og:image" content={deal.url_image} />
+        <meta
+          property="og:image"
+          content={deal.appUrlImage || defaultImageUrl}
+        />
         <meta
           property="og:url"
           content={`https://www.topappdeals.com/deal/${deal.slug}`}
@@ -601,7 +592,10 @@ export const DealView = () => {
             deal.description?.slice(0, 155).replace(/\s+\S*$/, '')
           }
         />
-        <meta name="twitter:image" content={deal.url_image} />
+        <meta
+          name="twitter:image"
+          content={deal.appUrlImage || defaultImageUrl}
+        />
 
         {/* Rich content */}
 
@@ -639,16 +633,7 @@ export const DealView = () => {
               appAppStore?.artworkUrl512 ? 'appview-icon' : 'appview-image'
             }
             alt={`${deal.title}`}
-            src={
-              appAppStore?.artworkUrl512 ||
-              `http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/${
-                deal.url_image === '' || deal.url_image === null
-                  ? 'deal'
-                  : deal.url_image
-              }.${
-                deal.url_image === '' || deal.url_image === null ? 'svg' : 'png'
-              }`
-            }
+            src={deal.appUrlImage || defaultImageUrl}
           />
           {/* <ImageGallery items={images} /> */}
           <div className="container-deal-actions">
@@ -1205,6 +1190,16 @@ export const DealView = () => {
             </div>
           ) : (
             ''
+          )}
+          {deal.appUrl && (
+            <div className="container-appview-box">
+              <h2>{deal.appTitle} website</h2>
+              <div>
+                <Link class="link-with-hover" to={deal.appUrl} target="_blank">
+                  {deal.appUrl}
+                </Link>
+              </div>
+            </div>
           )}
           {/* {deal.appAppleId && appAppStore && (
             <div className="container-appview-box">
