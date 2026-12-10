@@ -1139,7 +1139,7 @@ export const DealView = () => {
           </div>
           {deal.appAppleId || deal.appUrlGooglePlayStore ? (
             <div className="container-appview-box">
-              <h2>Download {deal.appTitle} app</h2>
+              <h2>Download app</h2>
               <div className="container-store-logos">
                 {deal.appAppleId && (
                   <Link
@@ -1174,7 +1174,7 @@ export const DealView = () => {
           )}
           {deal.appUrl && (
             <div className="container-appview-box">
-              <h2>{deal.appTitle} website</h2>
+              <h2>Website</h2>
               <div>
                 <Link class="link-with-hover" to={deal.appUrl} target="_blank">
                   {deal.appUrl}

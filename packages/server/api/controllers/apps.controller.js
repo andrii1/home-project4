@@ -503,7 +503,10 @@ const createAppNode = async (token, body) => {
       const url = `https://itunes.apple.com/lookup?id=${appleId}`;
       const response = await fetch(url);
       const data = await response.json();
-      const { description } = data.results[0];
+      const app = data.results?.[0];
+      const { description } = app;
+      const url_image = app.artworkUrl512 || app.artworkUrl100 || null;
+
       let appId;
       if (body.url) {
         [appId] = await knex('apps').insert({
@@ -512,6 +515,7 @@ const createAppNode = async (token, body) => {
           apple_id: appleId,
           description,
           url: normalizedUrl,
+          url_image,
         });
       } else {
         [appId] = await knex('apps').insert({
@@ -519,6 +523,7 @@ const createAppNode = async (token, body) => {
           topic_id: body.topic_id,
           apple_id: appleId,
           description,
+          url_image,
         });
       }
 
