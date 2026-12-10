@@ -1130,7 +1130,9 @@ export const DealView = () => {
                   <p className="p-no-margin">Tags: </p>
                   <div className="badges-keywords">
                     {keywords.map((keyword) => (
-                      <Badge primary label={keyword.title} size="small" />
+                      <Link to={`/deals/keywords/${keyword.slug}`}>
+                        <Button secondary label={keyword.title} size="small" />
+                      </Link>
                     ))}
                   </div>
                 </div>
