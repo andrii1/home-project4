@@ -62,6 +62,7 @@ export const Deals = () => {
   const [categories, setCategories] = useState([]);
   const [apps, setApps] = useState([]);
   const [tags, setTags] = useState([]);
+  const [keywords, setKeywords] = useState([]);
   const [highlights, setHighlights] = useState([]);
   const [platforms, setPlatforms] = useState([]);
   const [userTypes, setUserTypes] = useState([]);
@@ -73,6 +74,7 @@ export const Deals = () => {
   const [filteredCategories, setFilteredCategories] = useState([]);
   const [filteredApps, setFilteredApps] = useState([]);
   const [filteredTags, setFilteredTags] = useState([]);
+  const [filteredKeywords, setFilteredKeywords] = useState([]);
   const [filteredHighlights, setFilteredHighlights] = useState([]);
   const [filteredUseCases, setFilteredUseCases] = useState([]);
 
@@ -132,6 +134,7 @@ export const Deals = () => {
     setFilteredCategories(filters.categories || []);
     setFilteredApps(filters.apps || []);
     setFilteredTags(filters.tags || []);
+    setFilteredKeywords(filters.keywords || []);
     setFilteredHighlights(filters.highlights || []);
     setFilteredUseCases(filters.useCases || []);
     setFilteredPricing(filters.pricing || []);
@@ -166,6 +169,11 @@ export const Deals = () => {
     // Tags
     if (filteredTags.length > 0) {
       params.append('tags', filteredTags.join(','));
+    }
+
+    // Keywords
+    if (filteredKeywords.length > 0) {
+      params.append('keywords', filteredKeywords.join(','));
     }
 
     // Highlights
@@ -232,6 +240,7 @@ export const Deals = () => {
     orderBy.direction,
     filteredPricing,
     filteredTags,
+    filteredKeywords,
     filteredPlatforms,
     filteredSocials,
     filteredOther,
@@ -266,6 +275,11 @@ export const Deals = () => {
     // Tags
     if (filteredTags.length > 0) {
       params.append('tags', filteredTags.join(','));
+    }
+
+    // Keywords
+    if (filteredKeywords.length > 0) {
+      params.append('keywords', filteredKeywords.join(','));
     }
 
     // Highlights
@@ -349,6 +363,13 @@ export const Deals = () => {
       setTags(sorted);
     }
 
+    async function fetchKeywords() {
+      const response = await fetch(`${apiURL()}/keywordsDeals/`);
+      const data = await response.json();
+      const sorted = data.sort((a, b) => a.title.localeCompare(b.title));
+      setKeywords(sorted);
+    }
+
     async function fetchPlatforms() {
       const response = await fetch(`${apiURL()}/platforms/`);
       const data = await response.json();
@@ -373,6 +394,7 @@ export const Deals = () => {
     fetchCategories();
     fetchApps();
     fetchTags();
+    fetchKeywords();
     fetchHighlights();
     fetchPlatforms();
     fetchUseCases();
@@ -691,6 +713,13 @@ export const Deals = () => {
       values: filteredTags,
       setter: setFilteredTags,
       options: tags,
+    },
+    {
+      key: 'keywords',
+      label: 'Keywords',
+      values: filteredKeywords,
+      setter: setFilteredKeywords,
+      options: keywords,
     },
     {
       key: 'highlights',

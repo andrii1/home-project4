@@ -208,6 +208,7 @@ const getDealsBy = async (params) => {
     search,
     pricing,
     other,
+    keywords,
   } = params;
 
   const lastItemDirection = direction === 'asc' ? 'desc' : 'asc';
@@ -239,6 +240,7 @@ const getDealsBy = async (params) => {
   };
 
   const tableMap = {
+    keywords: 'keywords',
     // tags: 'tags',
     // highlights: 'highlights',
     // userTypes: 'userTypes',
@@ -247,6 +249,7 @@ const getDealsBy = async (params) => {
   };
 
   const foreignKeyMap = {
+    keywords: 'keyword_id',
     // tags: 'tag_id',
     // highlights: 'highlight_id',
     // userTypes: 'userType_id',
@@ -255,6 +258,7 @@ const getDealsBy = async (params) => {
   };
 
   const joinMap = {
+    keywords: 'keywordsDeals',
     // tags: 'tagsDeals',
     // highlights: 'highlightsDeals',
     // userTypes: 'userTypesDeals',
@@ -311,6 +315,7 @@ const getDealsBy = async (params) => {
 
           // --- Many-to-many filters ---
           const manyToMany = {
+            keywords,
             // tags,
             // highlights,
             // useCases,
