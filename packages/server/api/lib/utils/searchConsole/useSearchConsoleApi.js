@@ -38,6 +38,12 @@ async function getSearchQueries(days = 28, pageType = 'codes') {
 
   const { startDate, endDate } = getDateRange(days);
 
+  const isDeals = pageType === 'deals';
+
+  const pageRegex = isDeals
+    ? '^https://www\\.topappdeals\\.com/deals/[^/]+$'
+    : '^https://www\\.topappdeals\\.com/codes/[0-9]+$';
+
   const res = await searchconsole.searchanalytics.query({
     auth: authClient,
     siteUrl: 'sc-domain:topappdeals.com',
@@ -52,7 +58,7 @@ async function getSearchQueries(days = 28, pageType = 'codes') {
             {
               dimension: 'page',
               operator: 'includingRegex',
-              expression: `^https://www\\.topappdeals\\.com/${pageType}/[0-9]+$`,
+              expression: pageRegex,
             },
           ],
         },
@@ -64,12 +70,15 @@ async function getSearchQueries(days = 28, pageType = 'codes') {
   const rows = res.data.rows || [];
 
   const result = rows.map((row) => {
-    const match = row.keys[1].match(new RegExp(`/${pageType}/(\\d+)$`));
+    const page = row.keys[1];
+    const match = page.match(isDeals ? /\/deals\/([^/]+)$/ : /\/codes\/(\d+)$/);
 
     return {
       query: row.keys[0],
-      page: row.keys[1],
-      [`${pageType.slice(0, -1)}_id`]: Number(match[1]),
+      page,
+      [`${pageType.slice(0, -1)}_${isDeals ? 'slug' : 'id'}`]: isDeals
+        ? match[1]
+        : Number(match[1]),
       clicks: row.clicks,
       impressions: row.impressions,
       ctr: row.ctr,
@@ -82,13 +91,13 @@ async function getSearchQueries(days = 28, pageType = 'codes') {
   );
   console.log(result.slice(0, 5));
 
-  return result.slice(0, 5);
+  return result;
 }
 
 // Example:
 // getSearchQueries(7).then(console.log).catch(console.error);
 
-// getSearchQueries(28, 'codes')
+// getSearchQueries(28, 'deals')
 //   .then((rows) => console.log(rows.slice(0, 5)))
 //   .catch(console.error);
 
