@@ -153,6 +153,32 @@ export const BlogView = () => {
     </Link>
   ));
 
+  const blogPostingSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: blog.title,
+    description: blog.summary,
+    image: [blog.cover_image_url],
+    author: {
+      '@type': 'Person',
+      name: blog.userFullName,
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Top App Deals',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://example.com/logo512.png',
+      },
+    },
+    datePublished: blog.created_at,
+    dateModified: blog.updated_at,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': `https://www.topappdeals.com/blog/${blog.slug}`,
+    },
+  };
+
   if (loading) {
     return <LoadingContainer />;
   }
@@ -169,6 +195,42 @@ export const BlogView = () => {
           name="description"
           content={blog.summary || 'Top App Deals blog'}
         />
+        {/* Canonical URL */}
+        <link
+          rel="canonical"
+          href={`https://www.topappdeals.com/blog/${blog.slug}`}
+        />
+        {/* Robots meta for large image preview (Google Discover) */}
+        <meta name="robots" content="max-image-preview:large" />
+        {/* Open Graph */}
+        <meta property="og:type" content="article" />
+        <meta property="og:title" content={blog.title} />
+        <meta property="og:description" content={blog.summary} />
+        <meta
+          property="og:image"
+          content={blog.cover_image_url || defaultImageUrl}
+        />
+        <meta
+          property="og:url"
+          content={`https://www.topappdeals.com/blog/${blog.slug}`}
+        />
+        <meta property="og:site_name" content="Top App Deals" />
+        {/* Article metadata */}
+        <meta property="article:published_time" content={blog.created_at} />
+        <meta property="article:modified_time" content={blog.updated_at} />
+        <meta property="article:section" content="Blog" />
+        {/* Twitter Cards */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={blog.title} />
+        <meta name="twitter:description" content={blog.summary} />
+        <meta
+          name="twitter:image"
+          content={blog.cover_image_url || defaultImageUrl}
+        />
+        {/* Rich content */}
+        <script type="application/ld+json">
+          {JSON.stringify(blogPostingSchema)}
+        </script>
       </Helmet>
       <div className="container-single-blog">
         <header>
