@@ -312,6 +312,22 @@ export const CodeView = () => {
     ],
   };
 
+  const codeDescription = `Use code ${code.title} in ${code.appTitle}.`;
+
+  // Webpage schema
+  const codeSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: code.title,
+    description: codeDescription,
+    url: `https://www.topappdeals.com/codes/${code.id}`,
+    publisher: {
+      '@type': 'Organization',
+      name: 'Top App Deals',
+      url: 'https://www.topappdeals.com',
+    },
+  };
+
   return (
     <>
       <Helmet>
@@ -322,18 +338,48 @@ export const CodeView = () => {
         </title>
         <meta
           name="description"
-          content={`${
-            code.dealTitleCode ? code.dealTitleCode : code.dealTitle
-          } - use it now!`}
-        />
-        <meta
-          name="description"
           content={
             keywords.length > 0
               ? keywords.map((keyword) => keyword.title).join(', ')
               : `${code?.dealTitleCode} - ${code.title} - use it now!`
           }
         />
+        {/* Canonical URL */}
+        <link
+          rel="canonical"
+          href={`https://www.topappdeals.com/codes/${code.id}`}
+        />
+        {/* Robots meta for large image preview (Google Discover) */}
+        <meta name="robots" content="max-image-preview:large" />
+        {/* Open Graph */}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={`Use ${code.title} code`} />
+        <meta
+          property="og:description"
+          content={code.description || codeDescription}
+        />
+        <meta property="og:image" content={code.url_image || defaultImageUrl} />
+        <meta
+          property="og:url"
+          content={`https://www.topappdeals.com/codes/${code.id}`}
+        />
+        <meta property="og:site_name" content="Top App Deals" />
+        {/* Twitter Cards */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={code.title} />
+        <meta
+          name="twitter:description"
+          content={code.description || codeDescription}
+        />
+        <meta
+          name="twitter:image"
+          content={code.url_image || defaultImageUrl}
+        />
+        {/* Rich content */}
+        <script type="application/ld+json">
+          {JSON.stringify(breadcrumbSchema)}
+        </script>
+        <script type="application/ld+json">{JSON.stringify(codeSchema)}</script>
       </Helmet>
       <main>
         <section className="container-appview container-code">

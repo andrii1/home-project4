@@ -485,6 +485,15 @@ export const DealView = () => {
   //   );
   // }
 
+  const handleGoBack = () => {
+    navigate(-1);
+  };
+
+  useEffect(() => {
+    // React Router v6+ keeps track of navigation index
+    setHasPreviousPage(window.history.state && window.history.state.idx > 0);
+  }, []);
+
   // Breadcrumb schema
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
@@ -511,14 +520,21 @@ export const DealView = () => {
     ],
   };
 
-  const handleGoBack = () => {
-    navigate(-1);
+  // Webpage schema
+  const dealSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: deal.title,
+    description:
+      deal.meta_description ||
+      deal.description?.slice(0, 155).replace(/\s+\S*$/, ''),
+    url: `https://www.topappdeals.com/deals/${deal.slug}`,
+    publisher: {
+      '@type': 'Organization',
+      name: 'Top App Deals',
+      url: 'https://www.topappdeals.com',
+    },
   };
-
-  useEffect(() => {
-    // React Router v6+ keeps track of navigation index
-    setHasPreviousPage(window.history.state && window.history.state.idx > 0);
-  }, []);
 
   if (error) {
     return (
@@ -602,6 +618,8 @@ export const DealView = () => {
         <script type="application/ld+json">
           {JSON.stringify(breadcrumbSchema)}
         </script>
+
+        <script type="application/ld+json">{JSON.stringify(dealSchema)}</script>
       </Helmet>
 
       <main>
