@@ -45,6 +45,9 @@ import { useUserContext } from '../../userContext';
 import { LoadingContainer } from '../LoadingContainer/LoadingContainer.Container';
 import { ErrorContainer } from '../ErrorContainer/ErrorContainer.Container';
 
+const defaultImageUrl =
+  'http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/deal.svg';
+
 const cleanBrand = (str) => {
   return (
     str
