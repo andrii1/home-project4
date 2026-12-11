@@ -780,19 +780,6 @@ export const Deals = () => {
     filterConfig,
   });
 
-  const websiteSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    url: 'https://www.topappdeals.com',
-    name: 'Top App Deals',
-    alternateName: 'Find best app deals, referral codes and promos',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: 'https://www.topappdeals.com/search/{search_term_string}',
-      'query-input': 'required name=search_term_string',
-    },
-  };
-
   return (
     <main>
       <Helmet>
@@ -811,9 +798,6 @@ export const Deals = () => {
         <meta name="twitter:description" content={pageMetaDescription} />
 
         {/* Rich content */}
-        <script type="application/ld+json">
-          {JSON.stringify(websiteSchema)}
-        </script>
       </Helmet>
       {/* <div className="hero"></div> */}
       <div className="hero deals">
