@@ -101,11 +101,53 @@ export const Blog = () => {
     );
   });
 
+  const blogSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'Top App Deals Blog',
+    description:
+      'Discover the latest app deals, discounts, tips, and recommendations.',
+    url: 'https://www.topappdeals.com/blog',
+    publisher: {
+      '@type': 'Organization',
+      name: 'Top App Deals',
+      url: 'https://www.topappdeals.com',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://www.topappdeals.com/logo512.png',
+      },
+    },
+  };
+
   return (
     <>
       <Helmet>
         <title>Blog - Top App Deals</title>
         <meta name="description" content="Top App Deals blog" />
+        <link rel="canonical" href="https://www.topappdeals.com/blog" />
+
+        <meta name="robots" content="max-image-preview:large" />
+
+        {/* Open Graph */}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Blog | Top App Deals" />
+        <meta
+          property="og:description"
+          content="Discover the latest app deals, discounts, tips, and recommendations."
+        />
+        <meta property="og:url" content="https://www.topappdeals.com/blog" />
+        <meta property="og:site_name" content="Top App Deals" />
+
+        {/* Twitter Cards */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Blog | Top App Deals" />
+        <meta
+          name="twitter:description"
+          content="Discover the latest app deals, discounts, tips, and recommendations."
+        />
+
+        {/* Structured Data */}
+        <script type="application/ld+json">{JSON.stringify(blogSchema)}</script>
       </Helmet>
       {/* <div className="hero"></div> */}
       <div className="container-blog">

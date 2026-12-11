@@ -41,6 +41,9 @@ import { useUserContext } from '../../userContext';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
 import { Breadcrumb } from '../../components/Breadcrumb/Breadcrumb.component';
 
+const defaultImageUrl =
+  'http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/deal.svg';
+
 export const CodeView = () => {
   const { id } = useParams();
   const [openModal, setOpenModal] = useState(false);
@@ -195,59 +198,6 @@ export const CodeView = () => {
     navigate(-1);
   };
 
-  // const fetchFavorites = useCallback(async () => {
-  //   const url = `${apiURL()}/favorites`;
-  //   const response = await fetch(url, {
-  //     headers: {
-  //       token: `token ${user?.uid}`,
-  //     },
-  //   });
-  //   const favoritesData = await response.json();
-
-  //   if (Array.isArray(favoritesData)) {
-  //     setFavorites(favoritesData);
-  //   } else {
-  //     setFavorites([]);
-  //   }
-  // }, [user]);
-
-  // useEffect(() => {
-  //   fetchFavorites();
-  // }, [fetchFavorites]);
-
-  // const addFavorite = async (appId) => {
-  //   const response = await fetch(`${apiURL()}/favorites`, {
-  //     method: 'POST',
-  //     headers: {
-  //       token: `token ${user?.uid}`,
-  //       'Content-Type': 'application/json',
-  //     },
-  //     body: JSON.stringify({
-  //       deal_id: appId,
-  //     }),
-  //   });
-  //   if (response.ok) {
-  //     fetchFavorites();
-  //   }
-  // };
-
-  // const handleDeleteBookmarks = (favoritesId) => {
-  //   const deleteFavorites = async () => {
-  //     const response = await fetch(`${apiURL()}/favorites/${favoritesId} `, {
-  //       method: 'DELETE',
-  //       headers: {
-  //         token: `token ${user?.uid}`,
-  //       },
-  //     });
-
-  //     if (response.ok) {
-  //       fetchFavorites();
-  //     }
-  //   };
-
-  //   deleteFavorites();
-  // };
-
   const toggleModal = () => {
     setOpenModal(false);
     document.body.style.overflow = 'visible';
@@ -335,6 +285,32 @@ export const CodeView = () => {
   const negativeLikesCount = allNegativeLikes.filter(
     (like) => like.code_id === code.id,
   ).length;
+
+  // Breadcrumb schema
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: 'https://www.topappdeals.com',
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: code?.dealTitle,
+        item: `https://www.topappdeals.com/deals/${code?.dealSlug}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: code.title,
+        item: `https://www.topappdeals.com/codes/${code.id}`,
+      },
+    ],
+  };
 
   return (
     <>
