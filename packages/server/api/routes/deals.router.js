@@ -15,6 +15,7 @@ router.get('/', (req, res, next) => {
     req.query.apps ||
     req.query.pricing ||
     req.query.other ||
+    req.query.keywords ||
     req.query.search ||
     req.query.page
   ) {
@@ -28,6 +29,7 @@ router.get('/', (req, res, next) => {
         pricing: req.query.pricing,
         topics: req.query.topics,
         apps: req.query.apps,
+        keywords: req.query.keywords,
         other: req.query.other,
         search: req.query.search,
       })

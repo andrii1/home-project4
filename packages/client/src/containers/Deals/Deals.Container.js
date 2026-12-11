@@ -432,6 +432,7 @@ export const Deals = () => {
     setFilteredCategories([]);
     setFilteredApps([]);
     setFilteredTags([]);
+    setFilteredKeywords([]);
     setFilteredHighlights([]);
     setFilteredUseCases([]);
     setFilteredPricing([]);
@@ -682,6 +683,7 @@ export const Deals = () => {
     filteredCategories.length > 0 ||
     filteredApps.length > 0 ||
     filteredTags.length > 0 ||
+    filteredKeywords.length > 0 ||
     filteredHighlights.length > 0 ||
     filteredUseCases.length > 0 ||
     filteredPricing.length > 0 ||
@@ -972,6 +974,18 @@ export const Deals = () => {
                 valueKey="slug"
                 labelKey="title"
                 title="apps"
+              />
+            </div>
+            <div className="selector-group">
+              <h3>Keywords</h3>
+              <MultiSelectDropdown
+                options={keywords}
+                selected={filteredKeywords}
+                onChange={filterHandler}
+                placeholder="Select keywords"
+                valueKey="slug"
+                labelKey="title"
+                title="keywords"
               />
             </div>
             {/* <div className="selector-group">

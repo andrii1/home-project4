@@ -240,7 +240,7 @@ const getDealsBy = async (params) => {
   };
 
   const tableMap = {
-    keywords: 'keywords',
+    keywords: 'keywordsDeals',
     // tags: 'tags',
     // highlights: 'highlights',
     // userTypes: 'userTypes',
@@ -258,7 +258,7 @@ const getDealsBy = async (params) => {
   };
 
   const joinMap = {
-    keywords: 'keywordsDeals',
+    keywords: 'keywordsDealsDeals',
     // tags: 'tagsDeals',
     // highlights: 'highlightsDeals',
     // userTypes: 'userTypesDeals',
