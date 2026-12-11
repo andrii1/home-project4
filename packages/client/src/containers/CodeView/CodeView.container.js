@@ -326,6 +326,14 @@ export const CodeView = () => {
             code.dealTitleCode ? code.dealTitleCode : code.dealTitle
           } - use it now!`}
         />
+        <meta
+          name="description"
+          content={
+            keywords.length > 0
+              ? keywords.map((keyword) => keyword.title).join(', ')
+              : `${code?.dealTitleCode} - ${code.title} - use it now!`
+          }
+        />
       </Helmet>
       <main>
         <section className="container-appview container-code">
