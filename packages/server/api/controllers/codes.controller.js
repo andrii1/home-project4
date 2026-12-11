@@ -460,9 +460,11 @@ const getAppById = async (id) => {
         'apps.url_image as appUrlImage',
         'apps.url_app_store as appUrlAppStore',
         'apps.url_google_play_store as appUrlGooglePlayStore',
+        'apps.slug as appSlug',
         'topics.title as topicTitle',
         'topics.category_id as category_id',
         'categories.title as categoryTitle',
+        'categories.slug as categorySlug',
       )
       .join('deals', 'codes.deal_id', '=', 'deals.id')
       .join('apps', 'deals.app_id', '=', 'apps.id')

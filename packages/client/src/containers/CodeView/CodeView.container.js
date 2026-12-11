@@ -747,22 +747,14 @@ export const CodeView = () => {
           ) : (
             ''
           )}
-
           {code.appUrl && (
             <div className="container-appview-box">
-              <Link to={code.appUrl} target="_blank">
-                <Button
-                  size="large"
-                  secondary
-                  icon={
-                    <FontAwesomeIcon
-                      icon={faArrowUpRightFromSquare}
-                      size="sm"
-                    />
-                  }
-                  label={`Visit ${code.appTitle} website`}
-                />
-              </Link>
+              <h2>Website</h2>
+              <div>
+                <Link class="link-with-hover" to={code.appUrl} target="_blank">
+                  {code.appUrl}
+                </Link>
+              </div>
             </div>
           )}
 
@@ -820,7 +812,7 @@ export const CodeView = () => {
               </div>
             </div>
             <div className="container-tags">
-              <div className="badges">
+              {/* <div className="badges">
                 <p>Tagged: </p>
                 <div>
                   <Link to={`/deals/topic/${code.topic_id}`} target="_blank">
@@ -837,7 +829,7 @@ export const CodeView = () => {
                     />
                   </Link>
                 </div>
-              </div>
+              </div> */}
               <div className="badges">
                 <p>Category: </p>
                 <div>
@@ -859,25 +851,21 @@ export const CodeView = () => {
                   </Link>
                 </div>
               </div>
-              {keywords.length > 0 && (
-                <div className="container-tags">
-                  <div className="badges">
-                    <p className="p-no-margin">Keywords: </p>
-                    <div className="badges-keywords">
-                      {keywords.map((keyword) => (
-                        <Link to={`/codes/keywords/${keyword.slug}`}>
-                          <Button
-                            secondary
-                            label={keyword.title}
-                            size="small"
-                          />
-                        </Link>
-                      ))}
-                    </div>
+            </div>
+            {keywords.length > 0 && (
+              <div className="container-tags">
+                <div className="badges">
+                  <p className="p-no-margin">Keywords: </p>
+                  <div className="badges-keywords">
+                    {keywords.map((keyword) => (
+                      <Link to={`/codes/keywords/${keyword.slug}`}>
+                        <Button secondary label={keyword.title} size="small" />
+                      </Link>
+                    ))}
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
           {/* <div className="container-related-searches">
             <h3>Related searches</h3>
