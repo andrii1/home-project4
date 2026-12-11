@@ -54,10 +54,16 @@ export const getPageMeta = ({ filterConfig }) => {
     const capitalizedShort = capitalizeFirstWord(shortTitle);
     const capitalizedLong = capitalizeFirstWord(allTitles.join(', '));
 
+    const hasKeywords = filterConfig.some(
+      (f) => f.key === 'keywords' && f.values.length > 0,
+    );
+
+    const suffix = hasKeywords ? '' : ' deals';
+
     return {
-      pageMetaTitle: `${capitalizedLong} deals - Top App Deals`,
-      pageMetaDescription: `${capitalizedLong} deals - codes, promos, coupons.`,
-      pageHeaderTitle: `${capitalizedShort} deals`,
+      pageMetaTitle: `${capitalizedLong}${suffix} - Top App Deals`,
+      pageMetaDescription: `${capitalizedLong}${suffix} - codes, promos, coupons.`,
+      pageHeaderTitle: `${capitalizedShort}${suffix}`,
     };
   }
 
