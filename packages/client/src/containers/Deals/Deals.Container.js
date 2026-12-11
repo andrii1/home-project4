@@ -780,11 +780,40 @@ export const Deals = () => {
     filterConfig,
   });
 
+  const websiteSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    url: 'https://www.topappdeals.com',
+    name: 'Top App Deals',
+    alternateName: 'Find best app deals, referral codes and promos',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: 'https://www.topappdeals.com/search/{search_term_string}',
+      'query-input': 'required name=search_term_string',
+    },
+  };
+
   return (
     <main>
       <Helmet>
         <title>{pageMetaTitle}</title>
         <meta name="description" content={pageMetaDescription} />
+        {/* Open Graph */}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={pageMetaTitle} />
+        <meta property="og:description" content={pageMetaDescription} />
+        <meta property="og:url" content="https://www.topappdeals.com/" />
+        <meta property="og:site_name" content="Top App Deals" />
+
+        {/* Twitter Cards */}
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={pageMetaTitle} />
+        <meta name="twitter:description" content={pageMetaDescription} />
+
+        {/* Rich content */}
+        <script type="application/ld+json">
+          {JSON.stringify(websiteSchema)}
+        </script>
       </Helmet>
       {/* <div className="hero"></div> */}
       <div className="hero deals">

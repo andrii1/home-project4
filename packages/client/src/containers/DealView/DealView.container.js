@@ -1127,7 +1127,7 @@ export const DealView = () => {
             {keywords.length > 0 && (
               <div className="container-tags">
                 <div className="badges">
-                  <p className="p-no-margin">Tags: </p>
+                  <p className="p-no-margin">Keywords: </p>
                   <div className="badges-keywords">
                     {keywords.map((keyword) => (
                       <Link to={`/deals/keywords/${keyword.slug}`}>
