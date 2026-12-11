@@ -68,6 +68,8 @@ export const CodeView = () => {
   const [openConfirmationModal, setOpenConfirmationModal] = useState(false);
   const [hasPreviousPage, setHasPreviousPage] = useState(false);
   const [openAddCodeForm, setOpenAddCodeForm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [keywords, setKeywords] = useState([]);
   const {
     likes: positiveLikes,
     allLikes: allPositiveLikes,
@@ -85,11 +87,30 @@ export const CodeView = () => {
   useEffect(() => {
     async function fetchSingleCode(codeId) {
       const response = await fetch(`${apiURL()}/codes/${codeId}`);
-      const appResponse = await response.json();
-      setCode(appResponse[0]);
+      const json = await response.json();
+      setCode(json[0]);
     }
 
-    fetchSingleCode(id);
+    async function fetchKeywordsForACode(codeId) {
+      const response = await fetch(`${apiURL()}/keywordsCodes/?code=${codeId}`);
+      const json = await response.json();
+      setKeywords(json);
+    }
+
+    const fetchData = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        await Promise.all([fetchSingleCode(id), fetchKeywordsForACode(id)]);
+      } catch (e) {
+        setError({ message: e.message || 'Failed to fetch data' });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
   }, [id]);
 
   useEffect(() => {
@@ -114,18 +135,7 @@ export const CodeView = () => {
       setSimilarCodesFromDeal(similarCodesFromDealArray);
     }
 
-    async function fetchAppAppStore(appleId) {
-      try {
-        const response = await fetch(`${apiURL()}/appsAppStore/${appleId}`);
-        const example = await response.json();
-        setAppAppStore(example.results[0]);
-      } catch (e) {
-        setError({ message: e.message || 'Failed to fetch data' });
-      }
-    }
-
     fetchSimilarApps();
-    code.appAppleId && fetchAppAppStore(code.appAppleId);
   }, [code.topic_id, code.id, code.deal_id, code.appId, code.appAppleId]);
 
   const fetchCommentsByAppId = useCallback(async (appId) => {
@@ -405,11 +415,8 @@ export const CodeView = () => {
             className={
               appAppStore?.artworkUrl512 ? 'appview-icon' : 'appview-image'
             }
-            alt={`${code.title}`}
-            src={
-              appAppStore?.artworkUrl512 ||
-              `http://res.cloudinary.com/dgarvanzw/image/upload/q_auto,f_auto/deals/deal.svg`
-            }
+            alt={`${code.title} code for ${code.appTitle} app`}
+            src={code.appUrlImage || defaultImageUrl}
           />
           {/* <img
             className="appview-image"
@@ -778,7 +785,7 @@ export const CodeView = () => {
               <div className="badges">
                 <p>Deal: </p>
                 <div>
-                  <Link to={`/deals/${code.deal_id}`} target="_blank">
+                  <Link to={`/deals/${code.dealSlug}`} target="_blank">
                     <Button
                       secondary
                       label={code.dealTitle}
@@ -796,7 +803,7 @@ export const CodeView = () => {
               <div className="badges">
                 <p>App: </p>
                 <div>
-                  <Link to={`/apps/${code.appId}`} target="_blank">
+                  <Link to={`/apps/${code.appSlug}`} target="_blank">
                     <Button
                       secondary
                       label={code.appTitle}
@@ -835,7 +842,7 @@ export const CodeView = () => {
                 <p>Category: </p>
                 <div>
                   <Link
-                    to={`/deals/category/${code.category_id}`}
+                    to={`/deals/categories/${code.categorySlug}`}
                     target="_blank"
                   >
                     <Button
@@ -852,6 +859,24 @@ export const CodeView = () => {
                   </Link>
                 </div>
               </div>
+              {keywords.length > 0 && (
+                <div className="container-tags">
+                  <div className="badges">
+                    <p className="p-no-margin">Keywords: </p>
+                    <div className="badges-keywords">
+                      {keywords.map((keyword) => (
+                        <Link to={`/codes/keywords/${keyword.slug}`}>
+                          <Button
+                            secondary
+                            label={keyword.title}
+                            size="small"
+                          />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           {/* <div className="container-related-searches">
