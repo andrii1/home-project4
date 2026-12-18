@@ -7,6 +7,12 @@
 /* TODO: This is an example controller to illustrate a server side controller.
 Can be deleted as soon as the first real controller is added. */
 require('dotenv').config();
+console.log('Deals controller OpenAI key:', {
+  exists: !!process.env.OPENAI_API_KEY,
+  length: process.env.OPENAI_API_KEY?.length,
+  prefix: process.env.OPENAI_API_KEY?.slice(0, 8),
+  suffix: process.env.OPENAI_API_KEY?.slice(-8),
+});
 const generateSlug = require('../lib/utils/generateSlug');
 const { normalizeUrl } = require('../lib/utils/normalizeUrl');
 
