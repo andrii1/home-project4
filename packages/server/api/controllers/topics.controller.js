@@ -3,6 +3,29 @@ Can be deleted as soon as the first real controller is added. */
 
 const knex = require('../../config/db');
 const HttpError = require('../lib/utils/http-error');
+const generateSlug = require('../lib/utils/generateSlug');
+
+// Helper: ensure the slug is unique by checking the DB
+async function ensureUniqueSlug(baseSlug) {
+  let slug = baseSlug;
+  let counter = 1;
+
+  // eslint-disable-next-line no-await-in-loop
+  while (await slugExists(slug)) {
+    const suffix = `-${counter}`;
+    const maxBaseLength = 200 - suffix.length;
+    slug = `${baseSlug.slice(0, maxBaseLength)}${suffix}`;
+    counter += 1;
+  }
+
+  return slug;
+}
+
+// Helper: check if a slug already exists in the database
+async function slugExists(slug) {
+  const existing = await knex('topics').where({ slug }).first();
+  return !!existing;
+}
 
 /* Get all topics */
 const getTopics = async () => {
@@ -56,6 +79,9 @@ const createTopic = async (token, body) => {
       };
     }
 
+    const baseSlug = generateSlug(body.title);
+    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+
     // const existingCategory = await knex('categories')
     //   .whereRaw('LOWER(title) = ?', [body.categoryTitle.toLowerCase()])
     //   .first();
@@ -74,6 +100,7 @@ const createTopic = async (token, body) => {
     const [topicId] = await knex('topics').insert({
       title: body.title,
       category_id: body.category_id,
+      slug: uniqueSlug,
     });
 
     return {
