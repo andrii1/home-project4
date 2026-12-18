@@ -525,6 +525,17 @@ const createDealNode = async (token, body) => {
     // });
     // const description = completion.choices[0].message.content.trim();
 
+    try {
+      const test = await openai.models.list();
+      console.log('OpenAI authentication successful');
+    } catch (error) {
+      console.error(
+        'OpenAI authentication failed:',
+        error.status,
+        error.message,
+      );
+    }
+
     const completionMetaDescription = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
