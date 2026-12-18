@@ -13,18 +13,6 @@ const getExampleResources = async () => {
   );
 };
 
-// const getExampleResources = async () => {
-//   try {
-//     const url = 'https://itunes.apple.com/lookup?id=297606951';
-//     const response = await fetch(url);
-//     const jsonResponse = await response.json();
-//     console.log(jsonResponse);
-//     return jsonResponse;
-//   } catch (error) {
-//     return error.message;
-//   }
-// };
-
 const getExampleResourceById = async (id) => {
   if (!id) {
     throw new HttpError('Id should be a number', 400);

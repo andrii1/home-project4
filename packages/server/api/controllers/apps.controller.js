@@ -8,10 +8,33 @@ const { normalizeUrl } = require('../lib/utils/normalizeUrl');
 const { getAppleId } = require('../lib/utils/getAppleIdByUrl');
 const fetch = require('node-fetch');
 const OpenAI = require('openai');
+const generateSlug = require('../lib/utils/generateSlug');
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY, // make sure this is set in your .env
 });
+
+// Helper: ensure the slug is unique by checking the DB
+async function ensureUniqueSlug(baseSlug) {
+  let slug = baseSlug;
+  let counter = 1;
+
+  // eslint-disable-next-line no-await-in-loop
+  while (await slugExists(slug)) {
+    const suffix = `-${counter}`;
+    const maxBaseLength = 200 - suffix.length;
+    slug = `${baseSlug.slice(0, maxBaseLength)}${suffix}`;
+    counter += 1;
+  }
+
+  return slug;
+}
+
+// Helper: check if a slug already exists in the database
+async function slugExists(slug) {
+  const existing = await knex('apps').where({ slug }).first();
+  return !!existing;
+}
 
 const getOppositeOrderDirection = (direction) => {
   let lastItemDirection;
@@ -485,6 +508,9 @@ const createAppNode = async (token, body) => {
       }
     }
 
+    const baseSlug = generateSlug(body.title);
+    const uniqueSlug = await ensureUniqueSlug(baseSlug);
+
     // const existingTopic = await knex('topics')
     //   .whereRaw('LOWER(title) = ?', [body.topicTitle.toLowerCase()])
     //   .first();
@@ -516,6 +542,7 @@ const createAppNode = async (token, body) => {
           description,
           url: normalizedUrl,
           url_image,
+          slug: uniqueSlug,
         });
       } else {
         [appId] = await knex('apps').insert({
@@ -524,6 +551,7 @@ const createAppNode = async (token, body) => {
           apple_id: appleId,
           description,
           url_image,
+          slug: uniqueSlug,
         });
       }
 
@@ -552,6 +580,7 @@ const createAppNode = async (token, body) => {
       topic_id: body.topic_id,
       url: normalizedUrl,
       description,
+      slug: uniqueSlug,
     });
 
     return {
